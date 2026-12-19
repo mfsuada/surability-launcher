@@ -1,0 +1,14 @@
+{
+  "name": "Surability",
+  "valheimVersion": "1.0.32",
+  "server": { "label": "Surability", "address": "game-gnl-jh3.raznar.net:27047" },
+  "bepinex": { "package": "denikson-BepInExPack_Valheim" },
+  "extraClientMods": ["SatanicPanic-SeneaL_PoV_Bridge"],
+  "plugins": [
+    { "file": "Fajar-PovEpicRings-1.0.0.zip" },
+    { "file": "Fajar-PovLevelStars-1.0.0.zip" }
+  ],
+  "configs": [
+    { "file": "treextr.pathofvalheiman.cfg", "mode": "force" }
+  ]
+}

@@ -1,0 +1,5 @@
+manifest/config/** -text
+*.zip binary
+*.png binary
+*.ico binary
+tests/**/Fixtures/** -text
