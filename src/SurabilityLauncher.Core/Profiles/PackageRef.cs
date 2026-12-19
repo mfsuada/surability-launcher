@@ -48,8 +48,8 @@ public static class SemVer
 
     public static int Compare(string? a, string? b)
     {
-        TryParse(a, out var pa);
-        TryParse(b, out var pb);
+        if (!TryParse(a, out var pa) | !TryParse(b, out var pb))
+            return string.Equals(a, b, StringComparison.OrdinalIgnoreCase) ? 0 : string.Compare(a, b, StringComparison.OrdinalIgnoreCase) < 0 ? -1 : 1;
         for (var i = 0; i < Math.Max(pa.Length, pb.Length); i++)
         {
             var x = i < pa.Length ? pa[i] : 0;

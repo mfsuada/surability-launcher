@@ -27,7 +27,9 @@ USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SERVER_MODS = os.path.expanduser("~/.local/share/raznar-valheim/server-mods.json")
-DEFAULT_MODS_YML = "/mnt/c/Users/mfsua/AppData/Roaming/r2modmanPlus-local/Valheim/profiles/Surability/mods.yml"
+DEFAULT_MODS_YML = os.environ.get(
+    "SURABILITY_MODS_YML",
+    "/mnt/c/Users/mfsua/AppData/Roaming/r2modmanPlus-local/Valheim/profiles/Surability/mods.yml")
 
 
 def die(msg):
@@ -113,6 +115,9 @@ def read_zip_manifest(path):
         if "manifest.json" not in names:
             die(f"{path} tidak berisi manifest.json (format Thunderstore)")
         data = json.loads(z.read(names["manifest.json"]).decode("utf-8-sig"), strict=False)
+        bad = [n for n in names if any(f.lower() in n.lower() for f in FORBIDDEN)]
+        if bad:
+            die(f"{path} berisi file plugin pribadi: {', '.join(bad)}")
         dlls = [n for n in names if n.lower().endswith(".dll")]
         if not any(n.startswith("plugins/") for n in dlls):
             die(f"{path}: dll harus ada di plugins/<Nama>/")
@@ -229,6 +234,8 @@ def main():
 
     configs = []
     for c in sources.get("configs", []):
+        if any(f.lower() in c["file"].lower() for f in FORBIDDEN):
+            die(f"config plugin pribadi tidak boleh masuk manifest: {c['file']}")
         path = os.path.join(ROOT, "manifest", "config", c["file"])
         if not os.path.exists(path):
             die(f"config tidak ada: {path}")
@@ -295,7 +302,8 @@ def main():
     print("Langkah berikut (manual, urutan penting — release dulu supaya URL plugin sudah hidup):")
     print(f"  gh release create manifest-r{revision} --repo {REPO} --prerelease --latest=false "
           f"--title \"Manifest r{revision}\" --notes \"{manifest['notes']}\" {zips}")
-    print(f"  git add manifest && git commit -m \"manifest: r{revision} — {manifest['notes']}\" && git push origin HEAD:main")
+    summary = manifest["notes"].split(": ", 1)[1] if manifest["notes"].startswith(f"r{revision}: ") else manifest["notes"]
+    print(f"  git add manifest/surability.json manifest/config && git commit -m \"manifest: r{revision} — {summary}\" && git push origin HEAD:main")
 
 
 if __name__ == "__main__":

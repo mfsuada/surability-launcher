@@ -15,6 +15,7 @@ public sealed class HttpFileFetcher : IFileFetcher
 {
     public async Task<string> FetchAsync(string url, string expectedSha256, string cacheFile, IProgress<(long Received, long? Total)>? progress, CancellationToken ct)
     {
+        if (!FileUtil.IsSha256Hex(expectedSha256)) throw new InvalidDataException($"sha256 tidak valid di manifest untuk {url}");
         if (File.Exists(cacheFile) && ShaMatches(cacheFile, expectedSha256)) return cacheFile;
         await Http.DownloadFileAsync(url, cacheFile, progress, ct).ConfigureAwait(false);
         if (!ShaMatches(cacheFile, expectedSha256))
@@ -26,7 +27,7 @@ public sealed class HttpFileFetcher : IFileFetcher
     }
 
     private static bool ShaMatches(string file, string expected) =>
-        string.IsNullOrEmpty(expected) || string.Equals(FileUtil.Sha256OfFile(file), expected, StringComparison.OrdinalIgnoreCase);
+        string.Equals(FileUtil.Sha256OfFile(file), expected, StringComparison.OrdinalIgnoreCase);
 }
 
 public sealed record SyncProgress(int Step, int Total, string Message, double? Fraction = null);
@@ -107,8 +108,9 @@ public sealed class SyncExecutor
             {
                 var pkg = PackageRef.Parse($"{manifest.Bepinex.Package}-{manifest.Bepinex.Version}");
                 var zip = await _ts.GetPackageZipAsync(pkg, dl, ct).ConfigureAwait(false);
+                var bepEntry = PackageInstaller.InstallBepInExPack(profile, zip, pkg);
                 state.Mods.RemoveAll(m => m.Kind == ModKind.BepInEx);
-                state.Mods.Add(PackageInstaller.InstallBepInExPack(profile, zip, pkg));
+                state.Mods.Add(bepEntry);
                 break;
             }
             case SyncActionKind.InstallMod:
@@ -133,6 +135,12 @@ public sealed class SyncExecutor
                 var fileName = Path.GetFileName(new Uri(plugin.Url).AbsolutePath);
                 var cache = Path.Combine(_paths.PluginCacheDir, string.IsNullOrEmpty(fileName) ? $"{plugin.Name}-{plugin.Version}.zip" : fileName);
                 var zip = await _fetcher.FetchAsync(plugin.Url, plugin.Sha256, cache, dl, ct).ConfigureAwait(false);
+                using (var check = System.IO.Compression.ZipFile.OpenRead(zip))
+                {
+                    var groups = ZipLayout.DetectLocal(check.Entries.Select(e => e.FullName), Path.GetFileNameWithoutExtension(zip),
+                        PackageManifest.FromZip(check)?.Name).Groups.Count;
+                    if (groups != 1) throw new InvalidDataException($"Zip plugin {plugin.Name} harus berisi tepat satu plugin (format Thunderstore).");
+                }
                 var old = state.Find(plugin.Name);
                 if (old != null)
                 {
@@ -140,13 +148,18 @@ public sealed class SyncExecutor
                     state.Remove(old.Id);
                 }
                 var entries = PackageInstaller.InstallLocalFile(profile, zip, ModSource.Manifest, plugin.Sha256);
-                foreach (var e in entries)
+                if (entries.Count != 1)
                 {
-                    if (entries.Count == 1) { e.Id = plugin.Name; e.Name = plugin.Name; }
-                    e.Version = plugin.Version;
-                    e.Sha256 = plugin.Sha256;
-                    state.Upsert(e);
+                    foreach (var e in entries) PackageInstaller.Uninstall(profile, e);
+                    throw new InvalidDataException($"Zip plugin {plugin.Name} harus berisi tepat satu plugin (format Thunderstore).");
                 }
+                var installed = entries[0];
+                installed.Id = plugin.Name;
+                installed.Name = plugin.Name;
+                installed.Version = plugin.Version;
+                installed.Sha256 = plugin.Sha256;
+                if (old?.Publish != null) installed.Publish = old.Publish;
+                state.Upsert(installed);
                 break;
             }
             case SyncActionKind.CreateConfig:

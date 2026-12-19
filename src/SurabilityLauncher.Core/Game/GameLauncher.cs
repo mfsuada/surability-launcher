@@ -14,7 +14,9 @@ public static class GameLauncher
         "--doorstop-target-assembly", profile.PreloaderDll,
     };
 
-    public static IReadOnlyList<string> VanillaArgs(int appId = AppInfo.ValheimAppId) => new[] { "-applaunch", appId.ToString() };
+    /// <summary>Doorstop stays installed in the game folder, so vanilla explicitly turns it off (r2modman does the same).</summary>
+    public static IReadOnlyList<string> VanillaArgs(int appId = AppInfo.ValheimAppId) =>
+        new[] { "-applaunch", appId.ToString(), "--doorstop-enabled", "false" };
 
     public sealed record LaunchCheck(bool Ok, string? Problem);
 

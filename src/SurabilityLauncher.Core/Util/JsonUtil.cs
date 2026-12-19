@@ -71,7 +71,7 @@ public static class JsonUtil
     public static T? DeserializeTolerant<T>(string json, JsonSerializerOptions? options = null)
     {
         // Strip a UTF-8 BOM if one survived decoding.
-        if (json.Length > 0 && json[0] == '﻿') json = json[1..];
+        if (json.Length > 0 && json[0] == '\uFEFF') json = json[1..];
         return JsonSerializer.Deserialize<T>(SanitizeControlChars(json), options ?? SnakeOptions);
     }
 }

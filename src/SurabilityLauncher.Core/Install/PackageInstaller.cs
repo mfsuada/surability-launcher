@@ -14,6 +14,7 @@ public static class PackageInstaller
         var manifest = PackageManifest.FromZip(zip);
         var targets = ZipLayout.MapThunderstore(zip.Entries.Select(e => e.FullName), pkg.Id, keepMeta: true);
         var owned = ZipLayout.OwnedFolders(targets);
+        ValidateTargets(profile, targets);
         foreach (var folder in owned) FileUtil.DeleteDirectoryIfExists(profile.Full(folder));
         Extract(profile, zip, targets);
         return new ModEntry
@@ -36,6 +37,7 @@ public static class PackageInstaller
     {
         using var zip = ZipFile.OpenRead(zipPath);
         var targets = ZipLayout.MapBepInExPack(zip.Entries.Select(e => e.FullName));
+        ValidateTargets(profile, targets);
         // BepInEx's own config (BepInEx.cfg) may have been tuned by the user, keep it.
         Extract(profile, zip, targets);
         return new ModEntry
@@ -72,6 +74,7 @@ public static class PackageInstaller
         var manifest = PackageManifest.FromZip(zip);
         var detected = ZipLayout.DetectLocal(zip.Entries.Select(e => e.FullName), Path.GetFileNameWithoutExtension(filePath), manifest?.Name);
         var result = new List<ModEntry>();
+        foreach (var group in detected.Groups) ValidateTargets(profile, group.Files);
         foreach (var group in detected.Groups)
         {
             var owned = ZipLayout.OwnedFolders(group.Files);
@@ -104,6 +107,12 @@ public static class PackageInstaller
         if (entry.Kind == ModKind.BepInEx) throw new InvalidOperationException("BepInExPack tidak bisa dihapus dari sini.");
         foreach (var folder in entry.Folders)
             FileUtil.DeleteDirectoryIfExists(profile.Full(folder));
+    }
+
+    /// <summary>Throws before anything is deleted if any target is unsafe.</summary>
+    private static void ValidateTargets(Profile profile, IEnumerable<InstallTarget> targets)
+    {
+        foreach (var t in targets) profile.Full(t.Target);
     }
 
     private static void Extract(Profile profile, ZipArchive zip, IEnumerable<InstallTarget> targets)

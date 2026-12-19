@@ -1,3 +1,124 @@
 # Surability Launcher
 
-Mod manager + launcher Valheim untuk grup server Surability (pengganti r2modman). Dalam pengembangan.
+Mod manager + launcher Valheim khusus grup server **Surability**. Satu file `.exe`, tanpa installer, tanpa login. Pengganti r2modman + file `.r2z` + zip plugin manual.
+
+- Profil terpisah di `Documents\Surability-Valheim\profiles\<Profil>\`. Folder Valheim di Steam tetap bersih (hanya `winhttp.dll` + `doorstop_config.ini` yang disalin kalau belum ada).
+- **Sync**: samakan mod di PC-mu dengan daftar resmi server (manifest), satu klik.
+- **Main Surability**: shortcut desktop yang otomatis cek update, Sync kalau perlu, lalu jalankan Valheim.
+- Pasang plugin tambahan cukup drag & drop `.zip`/`.dll`.
+- Cek log setelah main: plugin mana yang termuat, gagal, atau error.
+
+## Unduh
+
+Ambil `SurabilityLauncher-win-x64.exe` dari halaman **[Releases](https://github.com/mfsuada/surability-launcher/releases/latest)**. Windows 10/11 64-bit.
+
+Simpan di folder tetap, misalnya `Documents\Surability-Launcher\` (jangan di Downloads kalau sering dibersihkan, karena shortcut menunjuk ke file ini).
+
+> Windows SmartScreen bisa bilang "Windows protected your PC" karena exe ini belum ditandatangani. Klik **More info → Run anyway**.
+
+## Pertama kali
+
+1. Pastikan **Steam sudah jalan** dan Valheim sudah terpasang.
+2. Buka `SurabilityLauncher-win-x64.exe`.
+3. Buka tab **Pengaturan**: folder Valheim dan `steam.exe` biasanya sudah terdeteksi otomatis. Kalau kosong, klik **Deteksi otomatis** atau **Pilih…**, lalu **Simpan pengaturan**.
+4. Klik **Sync** di kanan atas. Muncul preview daftar yang akan dipasang, klik **Terapkan Sync**. Path of Valheiman ±180 MB, total unduhan pertama bisa beberapa ratus MB, tunggu sampai selesai.
+5. Klik **▶ Main Surability**. Valheim dibuka lewat Steam dengan mod. Join server Surability seperti biasa.
+
+## Shortcut "Main Surability"
+
+Tab **Profil → Buat shortcut Main (profil aktif)** membuat `Main Surability.lnk` di desktop. Sekali klik: cek manifest, Sync kalau ada update (tidak pernah menghapus mod tambahanmu), lalu Valheim jalan. Jendela kecilnya menutup sendiri.
+
+Kalau exe dipindah ke folder lain, buat ulang shortcut-nya.
+
+## Sync dan badge "Ada update"
+
+- Admin mempublish daftar mod resmi (manifest). Saat aplikasi dibuka atau klik **Cek update**, aplikasi membandingkan profilmu dengan manifest. Badge merah **Ada update rN** muncul kalau ada revisi baru.
+- **Sync** memasang mod yang kurang, mengganti versi yang beda, mengaktifkan yang mati, dan menerapkan config wajib. Selalu ada preview sebelum diterapkan.
+- Mod tambahan milikmu ada di grup **Di luar manifest**. Sync **tidak pernah** menghapus atau menonaktifkannya. Hapus manual dengan tombol **Hapus** (ada konfirmasi).
+- Config mode `force` (mis. config Path of Valheiman) ditimpa tiap Sync; config lamamu dicadangkan sekali sebagai `<file>.bak-<waktu>`.
+- Tanpa internet aplikasi tetap jalan dengan manifest terakhir yang tersimpan.
+
+## Pasang plugin tambahan
+
+Tarik file `.zip` atau `.dll` ke jendela aplikasi, atau klik **Pasang file…** di tab **Mod**. Aplikasi menaruhnya di `BepInEx\plugins\<Nama>\` dengan struktur yang benar:
+
+| Isi file | Hasil |
+|---|---|
+| Zip format Thunderstore (`manifest.json`, `plugins/…`) | `BepInEx\plugins\<nama dari manifest>\…` |
+| Zip berisi folder `Nama/Nama.dll` | `BepInEx\plugins\Nama\…` (bisa beberapa folder sekaligus) |
+| Zip berisi dll lepas | `BepInEx\plugins\<nama zip>\…` |
+| File `.dll` saja | `BepInEx\plugins\<nama dll>\<nama>.dll` |
+
+Jangan pernah menyalin apa pun ke folder Valheim di Steam.
+
+## Aktif/nonaktif dan config
+
+- Saklar di kiri tiap mod = aktif/nonaktif (cara r2modman: file diganti nama jadi `.old`).
+- Tab **Config**: pilih file `.cfg`, ubah nilai, **Simpan**. Komentar dan urutan tetap. Kebanyakan config baru terbaca saat game dijalankan ulang.
+
+## Cek log setelah main
+
+Tab **Cek log** membaca `BepInEx\LogOutput.log` profil:
+- plugin yang termuat (dengan versi),
+- masalah load (`Skipping`, dependensi kurang, versi tidak cocok),
+- mod yang aktif tapi tidak termuat,
+- baris Error/Fatal dikelompokkan per mod (3 contoh pertama per kelompok).
+
+Tab **Profil → Salin diagnosa ke clipboard** menyalin ringkasan untuk ditempel di chat saat minta bantuan.
+
+## Import dari r2modman
+
+Tab **Profil**:
+- **Import file .r2z…**: mod di dalamnya diunduh ulang dari Thunderstore pada versi yang sama, config ikut disalin.
+- **Import folder profil r2modman…**: pilih folder profil (yang berisi `mods.yml`, biasanya `%AppData%\r2modmanPlus-local\Valheim\profiles\<nama>`). Isinya disalin; folder r2modman tidak diubah sama sekali.
+
+## Cari mod
+
+Tab **Cari mod** mencari di Thunderstore (Valheim) dan memasang beserta dependensinya. Mod yang bukan dari manifest masuk grup **Di luar manifest**; pastikan server mengizinkannya.
+
+## FAQ
+
+**Game jalan tapi tanpa mod (vanilla).**
+Cek file `winhttp.dll` di folder Valheim (`...\steamapps\common\Valheim\winhttp.dll`). Aplikasi menyalinnya otomatis saat Main kalau belum ada. Kalau antivirus menghapusnya, kembalikan dari karantina lalu Main lagi. Pastikan juga kamu klik **Main Surability**, bukan Play dari Steam.
+
+**Klik Main tapi tidak terjadi apa-apa.**
+Steam harus jalan dan login. Kalau Steam baru dibuka, tunggu sampai siap lalu klik lagi.
+
+**Sync lama sekali.**
+Unduhan pertama besar (Path of Valheiman ±180 MB, Epic Loot, Therzie, dst.). File yang sudah diunduh disimpan di `Documents\Surability-Valheim\cache\` dan dipakai ulang.
+
+**"Valheim sudah berjalan".**
+Tutup game dulu sebelum Sync, ganti mod, atau Main lagi.
+
+**Ditolak server / disconnect karena mod.**
+Klik **Sync** lalu cek tab **Cek log**. Mod tambahan di grup "Di luar manifest" yang menambah item bisa membuat server menolak; nonaktifkan dulu.
+
+**Di mana datanya?**
+`%USERPROFILE%\Documents\Surability-Valheim\` → `launcher.json`, `profiles\`, `cache\`, `logs\launcher.log`.
+
+## Untuk admin
+
+- Manifest dan cara meregenerasinya: [docs/manifest.md](docs/manifest.md).
+- Mode admin (khusus PC admin): **Pengaturan → Mode admin**, token GitHub disimpan di Windows Credential Manager. Tiap mod punya saklar **Publish/Pribadi**; tombol **Siapkan publish…** di tab **Admin** menampilkan diff lalu minta konfirmasi **Ya, publish**.
+
+## Baris perintah
+
+```
+SurabilityLauncher.exe --play [profil]            # sama dengan shortcut Main
+SurabilityLauncher.exe --sync <profil> [--yes]    # tanpa --yes hanya preview
+SurabilityLauncher.exe --install <file> --profile <profil>
+SurabilityLauncher.exe --toggle <profil> <mod> on|off
+SurabilityLauncher.exe --check-log <profil>
+SurabilityLauncher.exe --import-r2 <folder|file.r2z> <profil>
+SurabilityLauncher.exe --create-shortcut [profil]
+SurabilityLauncher.exe --help
+```
+
+## Build dari source
+
+```
+dotnet test tests/SurabilityLauncher.Core.Tests
+dotnet publish src/SurabilityLauncher -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o dist/win-x64
+```
+
+.NET 8 + Avalonia 11. `src/SurabilityLauncher.Core` = logika tanpa UI (profil, Thunderstore, sync manifest, pasang zip, parser log, launch, publish admin), `src/SurabilityLauncher` = UI Avalonia + CLI. Release otomatis lewat GitHub Actions saat tag `v*` di-push.

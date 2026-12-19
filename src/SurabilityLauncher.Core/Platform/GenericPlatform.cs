@@ -59,7 +59,7 @@ internal static class ProcessUtil
             var psi = new ProcessStartInfo(exe, args)
             {
                 RedirectStandardOutput = true,
-                RedirectStandardError = true,
+                RedirectStandardError = false,
                 UseShellExecute = false,
                 CreateNoWindow = true,
             };

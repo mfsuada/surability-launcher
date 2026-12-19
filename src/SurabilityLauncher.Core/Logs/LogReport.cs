@@ -71,7 +71,7 @@ public static partial class LogParser
             if (!m.Success)
             {
                 // Continuation line (stack trace) of the previous error: append to its latest sample.
-                if (lastGroup != null && rawLine.Length > 0 && lastGroup.Samples.Count > 0 && lastGroup.Samples.Count <= SamplesPerGroup)
+                if (lastGroup != null && rawLine.Length > 0 && lastGroup.Samples.Count > 0)
                 {
                     var idx = lastGroup.Samples.Count - 1;
                     if (lastGroup.Samples[idx].Count(c => c == '\n') < 6)
@@ -139,6 +139,7 @@ public static partial class LogParser
     public static IReadOnlyList<string> EnabledButNotLoaded(LogReport report, IEnumerable<(ModEntry Mod, IReadOnlyCollection<string> Guids)> enabledMods)
     {
         var loaded = new HashSet<string>(report.Loaded.Select(l => l.Guid ?? "").Where(g => g.Length > 0), StringComparer.OrdinalIgnoreCase);
+        if (loaded.Count == 0) return Array.Empty<string>(); // log without GUIDs: can't tell reliably
         return enabledMods
             .Where(x => x.Guids.Count > 0 && !x.Guids.Any(loaded.Contains))
             .Select(x => x.Mod.Id)

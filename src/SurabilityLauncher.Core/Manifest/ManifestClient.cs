@@ -25,7 +25,7 @@ public sealed class ManifestClient
             FileUtil.WriteAllTextAtomic(_paths.ManifestCacheFile, json);
             return new ManifestFetchResult(manifest, false, null);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidDataException or System.Text.Json.JsonException)
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException or InvalidDataException or System.Text.Json.JsonException)
         {
             AppLog.Warn($"Manifest fetch failed: {ex.Message}");
             var cached = LoadCached();

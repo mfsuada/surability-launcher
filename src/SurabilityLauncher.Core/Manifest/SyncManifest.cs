@@ -24,6 +24,12 @@ public sealed class SyncManifest
                 ?? throw new InvalidDataException("Manifest kosong.");
         if (m.SchemaVersion > 1)
             throw new InvalidDataException($"Manifest schema v{m.SchemaVersion} butuh versi launcher yang lebih baru.");
+        foreach (var p in m.Plugins)
+            if (!FileUtil.IsSha256Hex(p.Sha256) || string.IsNullOrWhiteSpace(p.Name))
+                throw new InvalidDataException($"Plugin '{p.Name}' di manifest tidak punya sha256 yang valid.");
+        foreach (var c in m.Configs)
+            if (!FileUtil.IsSha256Hex(c.Sha256) || string.IsNullOrWhiteSpace(c.File))
+                throw new InvalidDataException($"Config '{c.File}' di manifest tidak punya sha256 yang valid.");
         return m;
     }
 

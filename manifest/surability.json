@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "name": "Surability",
+  "revision": 1,
+  "updatedAt": "2026-12-19T14:35:58+07:00",
+  "notes": "r1: paket teman awal — 18 mod server + SeneaL PoV Bridge + PovEpicRings + PovLevelStars + config PoV",
+  "game": {
+    "steamAppId": 892970,
+    "valheimVersion": "1.0.32"
+  },
+  "bepinex": {
+    "package": "denikson-BepInExPack_Valheim",
+    "version": "5.4.2360"
+  },
+  "mods": [
+    {
+      "package": "MidnightMods-StarLevelSystem",
+      "version": "1.37.1",
+      "required": true
+    },
+    {
+      "package": "MilkyTeam-EliteCreaturesReborn",
+      "version": "3.37.0",
+      "required": true
+    },
+    {
+      "package": "RandyKnapp-EpicLoot",
+      "version": "0.16.3",
+      "required": true
+    },
+    {
+      "package": "SatanicPanic-SeneaL_PoV_Bridge",
+      "version": "6.5.1",
+      "required": true
+    },
+    {
+      "package": "seneaL-SeneaL_API",
+      "version": "1.2.0",
+      "required": true
+    },
+    {
+      "package": "seneaL-SeneaL_Recycle",
+      "version": "1.1.0",
+      "required": true
+    },
+    {
+      "package": "seneaL-SeneaL_UI",
+      "version": "1.2.10",
+      "required": true
+    },
+    {
+      "package": "shudnal-ConditionalConfigSync",
+      "version": "1.0.11",
+      "required": true
+    },
+    {
+      "package": "shudnal-LongshipUpgrades",
+      "version": "1.0.24",
+      "required": true
+    },
+    {
+      "package": "Skarif-BuildOnShip",
+      "version": "4.0.20",
+      "required": true
+    },
+    {
+      "package": "southsil-SouthsilArmor",
+      "version": "3.2.3",
+      "required": true
+    },
+    {
+      "package": "Therzie-Armory",
+      "version": "1.4.3",
+      "required": true
+    },
+    {
+      "package": "Therzie-Warfare",
+      "version": "1.9.6",
+      "required": true
+    },
+    {
+      "package": "treextr-PathOfValheiman",
+      "version": "7.5.7",
+      "required": true
+    },
+    {
+      "package": "ValheimModding-Jotunn",
+      "version": "2.30.3",
+      "required": true
+    },
+    {
+      "package": "ValheimModding-JsonDotNET",
+      "version": "13.0.4",
+      "required": true
+    },
+    {
+      "package": "ValheimModding-YamlDotNet",
+      "version": "16.3.1",
+      "required": true
+    },
+    {
+      "package": "VladasZ-Railroads",
+      "version": "0.5.12",
+      "required": true
+    },
+    {
+      "package": "zolantris-ValheimRAFT",
+      "version": "5.1.4",
+      "required": true
+    }
+  ],
+  "plugins": [
+    {
+      "name": "PovEpicRings",
+      "version": "1.0.0",
+      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r1/Fajar-PovEpicRings-1.0.0.zip",
+      "sha256": "537a316dec0321ae91a8a3c817ff06d0136c9e0cb84ff261cf8c3862addc138d"
+    },
+    {
+      "name": "PovLevelStars",
+      "version": "1.0.0",
+      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r1/Fajar-PovLevelStars-1.0.0.zip",
+      "sha256": "bfac7f2fa14efcab70e5d2ac5f3077f1110181b440cbce714ae4cdad3fb77b82"
+    }
+  ],
+  "configs": [
+    {
+      "file": "treextr.pathofvalheiman.cfg",
+      "mode": "force",
+      "url": "https://raw.githubusercontent.com/mfsuada/surability-launcher/main/manifest/config/treextr.pathofvalheiman.cfg",
+      "sha256": "d921328381f40b21ea45ef3658f146d59cdc443829ecd0b748b8c8581d49e091"
+    }
+  ],
+  "server": {
+    "label": "Surability",
+    "address": "game-gnl-jh3.raznar.net:27047"
+  }
+}

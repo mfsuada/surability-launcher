@@ -49,13 +49,19 @@ public sealed class WindowsPlatform : IPlatform
     public void CreateShortcut(string shortcutPath, string target, string arguments, string workingDir, string? iconPath, string description)
     {
         var link = (IShellLinkW)new ShellLink();
-        link.SetPath(target);
-        link.SetArguments(arguments);
-        link.SetWorkingDirectory(workingDir);
-        link.SetDescription(description);
-        if (!string.IsNullOrEmpty(iconPath)) link.SetIconLocation(iconPath, 0);
-        ((IPersistFile)link).Save(shortcutPath, true);
-        Marshal.FinalReleaseComObject(link);
+        try
+        {
+            link.SetPath(target);
+            link.SetArguments(arguments);
+            link.SetWorkingDirectory(workingDir);
+            link.SetDescription(description);
+            if (!string.IsNullOrEmpty(iconPath)) link.SetIconLocation(iconPath, 0);
+            ((IPersistFile)link).Save(shortcutPath, true);
+        }
+        finally
+        {
+            Marshal.FinalReleaseComObject(link);
+        }
     }
 
     public ICredentialStore Credentials { get; } = new WindowsCredentialStore();

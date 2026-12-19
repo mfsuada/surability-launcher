@@ -94,7 +94,19 @@ public sealed class ModsState
     public static ModsState Load(string file)
     {
         if (!File.Exists(file)) return new ModsState();
-        var s = JsonSerializer.Deserialize<ModsState>(File.ReadAllText(file), JsonUtil.Options) ?? new ModsState();
+        ModsState s;
+        try
+        {
+            s = JsonSerializer.Deserialize<ModsState>(File.ReadAllText(file), JsonUtil.Options) ?? new ModsState();
+        }
+        catch (JsonException ex)
+        {
+            var bad = $"{file}.corrupt-{DateTime.Now:yyyyMMdd-HHmmss}";
+            try { File.Move(file, bad); }
+            catch (IOException) { bad = "(could not move: file locked)"; }
+            AppLog.Error($"mods.json corrupt, moved to {bad}: {ex.Message}");
+            return new ModsState();
+        }
         s.Configs = new Dictionary<string, ConfigState>(s.Configs, StringComparer.OrdinalIgnoreCase);
         return s;
     }

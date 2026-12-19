@@ -28,29 +28,37 @@ public static class Http
     {
         Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
         var tmp = dest + ".part";
-        using (var resp = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+        try
         {
-            if (!resp.IsSuccessStatusCode)
-                throw new HttpRequestException($"Download gagal ({(int)resp.StatusCode}) untuk {url}", null, resp.StatusCode);
-            var total = resp.Content.Headers.ContentLength;
-            await using var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            await using var dst = File.Create(tmp);
-            var buffer = new byte[1 << 16];
-            long received = 0;
-            var lastReport = 0L;
-            int read;
-            while ((read = await src.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+            using (var resp = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
             {
-                await dst.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
-                received += read;
-                if (received - lastReport > 512 * 1024)
+                if (!resp.IsSuccessStatusCode)
+                    throw new HttpRequestException($"Download gagal ({(int)resp.StatusCode}) untuk {url}", null, resp.StatusCode);
+                var total = resp.Content.Headers.ContentLength;
+                await using var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                await using var dst = File.Create(tmp);
+                var buffer = new byte[1 << 16];
+                long received = 0;
+                var lastReport = 0L;
+                int read;
+                while ((read = await src.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
                 {
-                    lastReport = received;
-                    progress?.Report((received, total));
+                    await dst.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+                    received += read;
+                    if (received - lastReport > 512 * 1024)
+                    {
+                        lastReport = received;
+                        progress?.Report((received, total));
+                    }
                 }
+                progress?.Report((received, total));
             }
-            progress?.Report((received, total));
+            File.Move(tmp, dest, overwrite: true);
         }
-        File.Move(tmp, dest, overwrite: true);
+        catch
+        {
+            try { File.Delete(tmp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            throw;
+        }
     }
 }

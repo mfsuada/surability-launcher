@@ -114,6 +114,7 @@ public sealed class LauncherService
 
     public void SetConfigPublish(Profile profile, string file, bool publish, string mode)
     {
+        if (publish && AppInfo.IsAlwaysPrivate(file)) throw new InvalidOperationException($"{file} milik plugin pribadi.");
         var state = profile.LoadState();
         var cs = state.Config(file);
         cs.Publish = publish;

@@ -163,7 +163,12 @@ public static class ManifestPublisher
         {
             var e = queue.Dequeue();
             if (mods.ContainsKey(e.Id) || AppInfo.IsAlwaysPrivate(e.Id)) continue;
-            mods[e.Id] = e.Version ?? "";
+            if (string.IsNullOrWhiteSpace(e.Version))
+            {
+                candidate.Warnings.Add($"Mod {e.Id} dilewati: versi tidak diketahui.");
+                continue;
+            }
+            mods[e.Id] = e.Version;
             foreach (var depText in e.Dependencies)
             {
                 if (!PackageRef.TryParse(depText, out var dep) || dep.Name.StartsWith("BepInExPack", StringComparison.OrdinalIgnoreCase)) continue;
@@ -221,6 +226,11 @@ public static class ManifestPublisher
         {
             state.Configs.TryGetValue(file, out var cs);
             if (!EffectiveConfigPublish(file, cs, live)) continue;
+            if (AppInfo.IsAlwaysPrivate(file))
+            {
+                candidate.Warnings.Add($"Config {file} milik plugin pribadi, tidak dipublish.");
+                continue;
+            }
             var bytes = File.ReadAllBytes(profile.Full($"BepInEx/config/{file}"));
             candidate.ConfigFiles[file] = bytes;
             manifest.Configs.Add(new ManifestConfig
@@ -234,17 +244,31 @@ public static class ManifestPublisher
         foreach (var missing in live.Configs.Where(c => !files.Contains(c.File, StringComparer.OrdinalIgnoreCase)))
             candidate.Warnings.Add($"Config {missing.File} ada di manifest live tapi tidak ada di profil admin; akan dihapus dari manifest.");
 
-        Validate(manifest);
+        Validate(candidate);
         var diff = Diff(live, manifest);
         manifest.Notes = $"r{revision}: {diff.Summary()}";
         return candidate;
     }
 
-    /// <summary>Hard guard: the admin-only plugins never reach the manifest.</summary>
+    /// <summary>Hard guard: the admin-only plugins never reach the manifest (names, configs and files inside plugin zips).</summary>
     public static void Validate(SyncManifest m)
     {
-        var leaked = m.Mods.Select(x => x.Package).Concat(m.Plugins.Select(p => p.Name)).Where(AppInfo.IsAlwaysPrivate).ToList();
+        var leaked = m.Mods.Select(x => x.Package)
+            .Concat(m.Plugins.Select(p => p.Name))
+            .Concat(m.Configs.Select(c => c.File))
+            .Where(AppInfo.IsAlwaysPrivate).ToList();
         if (leaked.Count > 0) throw new InvalidOperationException($"Plugin pribadi tidak boleh dipublish: {string.Join(", ", leaked)}");
+    }
+
+    public static void Validate(PublishCandidate c)
+    {
+        Validate(c.Manifest);
+        foreach (var (asset, bytes) in c.PluginZips)
+        {
+            using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+            var bad = zip.Entries.Select(e => e.FullName).Where(AppInfo.IsAlwaysPrivate).ToList();
+            if (bad.Count > 0) throw new InvalidOperationException($"{asset} berisi file plugin pribadi: {string.Join(", ", bad)}");
+        }
     }
 
     public static ManifestDiff Diff(SyncManifest live, SyncManifest next)
@@ -310,9 +334,10 @@ public static class ManifestPublisher
     /// </summary>
     public static async Task<PublishResult> ExecuteAsync(PublishPlan plan, IGitHubClient gh, IProgress<string>? progress, CancellationToken ct)
     {
-        Validate(plan.Candidate.Manifest);
+        Validate(plan.Candidate);
         foreach (var path in plan.CommitPaths)
-            if (path != AppInfo.ManifestRepoPath && !path.StartsWith(AppInfo.ManifestConfigRepoDir + "/", StringComparison.Ordinal))
+            if ((path != AppInfo.ManifestRepoPath && !path.StartsWith(AppInfo.ManifestConfigRepoDir + "/", StringComparison.Ordinal)) ||
+                path.Contains('\\') || path.StartsWith('/') || path.Split('/').Any(seg => seg is "." or ".." or ""))
                 throw new InvalidOperationException($"Path di luar manifest/: {path}");
 
         progress?.Report($"Release {plan.ReleaseTag}…");

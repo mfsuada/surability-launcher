@@ -102,7 +102,7 @@ public sealed class ThunderstoreClient : IThunderstoreClient
             {
                 await Http.DownloadFileAsync("https://thunderstore.io/c/valheim/api/v1/package/", file, null, ct).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && File.Exists(file))
+            catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException && File.Exists(file))
             {
                 AppLog.Warn($"Thunderstore index refresh failed, using cache: {ex.Message}");
             }

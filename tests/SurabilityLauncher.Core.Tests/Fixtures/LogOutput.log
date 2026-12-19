@@ -1,11 +1,11 @@
-[Message:   BepInEx] BepInEx 203.0.113.10 - valheim (11/27/2026 2:05:43 PM)
+[Message:   BepInEx] BepInEx 5.4.23.6 - valheim (11/27/2026 2:05:43 PM)
 [Message:   BepInEx] User is running BepInExPack Valheim version 5.4.2360
 [Info   :   BepInEx] Running under Unity v6000.0.85.11544624
 [Info   :   BepInEx] CLR runtime version: 4.0.30319.42000
 [Info   :   BepInEx] Supports SRE: True
 [Info   :   BepInEx] System platform: Bits64, Windows
 [Message:   BepInEx] Preloader started
-[Info   :   BepInEx] Loaded 1 patcher method from [BepInEx.Preloader 203.0.113.10]
+[Info   :   BepInEx] Loaded 1 patcher method from [BepInEx.Preloader 5.4.23.6]
 [Info   :   BepInEx] 1 patcher plugin loaded
 [Info   :   BepInEx] Patching [UnityEngine.CoreModule] with [BepInEx.Chainloader]
 [Message:   BepInEx] Preloader finished
@@ -37,7 +37,7 @@
 [Info   :Jotunn.Main] Initializing SynchronizationManager
 [Info   :Jotunn.Main] Initializing NetworkManager
 [Info   :   BepInEx] Loading [Newtonsoft.Json Detector 1.0.0] (com.ValheimModding.NewtonsoftJsonDetector)
-[Info   :Newtonsoft.Json Detector] Newtonsoft.Json 203.0.113.10 assembly already loaded from C:\Program Files (x86)\Steam\steamapps\common\Valheim\valheim_Data\Managed\Newtonsoft.Json.dll
+[Info   :Newtonsoft.Json Detector] Newtonsoft.Json 13.0.0.0 assembly already loaded from C:\Program Files (x86)\Steam\steamapps\common\Valheim\valheim_Data\Managed\Newtonsoft.Json.dll
 [Info   :   BepInEx] Loading [Epic Loot 0.16.2] (randyknapp.mods.epicloot)
 [Info   :Jotunn.Main] Initializing ItemManager
 [Info   :Jotunn.Main] Initializing PrefabManager
@@ -148,7 +148,7 @@
 [Warning:  HarmonyX] AccessTools.TypeByName: Could not find type named ComfyGizmo.PlayerPatch
 [Info   :ShipBuildMod] ShipBuildMod v4.0.15 loaded successfully.
 [Info   :   BepInEx] Loading [YamlDotNet Detector 1.0.0] (com.ValheimModding.YamlDotNetDetector)
-[Info   :YamlDotNet Detector] YamlDotNet 203.0.113.10 loaded from plugins\ValheimModding-YamlDotNet\YamlDotNet.dll
+[Info   :YamlDotNet Detector] YamlDotNet 16.0.0.0 loaded from plugins\ValheimModding-YamlDotNet\YamlDotNet.dll
 [Info   :   BepInEx] Loading [SmartCraft-Storage 0.12.2] (com.zellds.smartcraftstorage)
 [Info   :SmartCraft-Storage] SmartCraft-Storage 0.12.2 loaded.
 [Info   :   BepInEx] Loading [Inventory Patch Detector 1.0.0] (dev.zolantris.inventorypatchdetector)

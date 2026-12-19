@@ -118,8 +118,8 @@ public static class R2Import
                 ModEntry entry;
                 if (pkg.Name.StartsWith("BepInExPack", StringComparison.OrdinalIgnoreCase))
                 {
-                    state.Mods.RemoveAll(m => m.Kind == ModKind.BepInEx);
                     entry = PackageInstaller.InstallBepInExPack(target, zip, pkg);
+                    state.Mods.RemoveAll(m => m.Kind == ModKind.BepInEx);
                 }
                 else
                 {

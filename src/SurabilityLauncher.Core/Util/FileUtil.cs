@@ -19,6 +19,9 @@ public static class FileUtil
         return Convert.ToHexString(SHA256.HashData(s)).ToLowerInvariant();
     }
 
+    public static bool IsSha256Hex(string? s) =>
+        s is { Length: 64 } && s.All(Uri.IsHexDigit);
+
     public static string Sha256(byte[] data) => Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
 
     /// <summary>
@@ -29,8 +32,9 @@ public static class FileUtil
         var rootFull = Path.GetFullPath(root);
         var rootWithSep = rootFull.EndsWith(Path.DirectorySeparatorChar) ? rootFull : rootFull + Path.DirectorySeparatorChar;
         var normalized = relative.Replace('\\', '/');
-        if (normalized.StartsWith('/') || Path.IsPathRooted(normalized) || normalized.Contains(':'))
-            throw new InvalidDataException($"Path keluar dari folder profil: {relative}");
+        if (normalized.StartsWith('/') || Path.IsPathRooted(normalized) || normalized.Contains(':') ||
+            normalized.Split('/').Any(seg => seg is "." or ".." || (seg.Length > 0 && (seg.TrimEnd('.', ' ').Length == 0 || seg.EndsWith(' ')))))
+            throw new InvalidDataException($"Path tidak aman: {relative}");
         var full = Path.GetFullPath(Path.Combine(rootFull, normalized.Replace('/', Path.DirectorySeparatorChar)));
         if (!full.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Path keluar dari folder profil: {relative}");

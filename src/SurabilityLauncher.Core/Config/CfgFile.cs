@@ -161,7 +161,9 @@ public sealed class CfgFile
 
     public void Save(string path)
     {
-        File.WriteAllBytes(path, ToBytes());
+        var tmp = path + ".tmp";
+        File.WriteAllBytes(tmp, ToBytes());
+        File.Move(tmp, path, overwrite: true);
         foreach (var e in Entries) e.OriginalValue = e.Value;
     }
 }
