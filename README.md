@@ -16,7 +16,7 @@ Simpan di folder tetap, misalnya `Documents\Surability-Launcher\` (jangan di Dow
 
 > Windows SmartScreen bisa bilang "Windows protected your PC" karena exe ini belum ditandatangani. Klik **More info → Run anyway**.
 >
-> Di Windows 11 dengan **Smart App Control** aktif, exe yang belum ditandatangani bisa diblokir ("An Application Control policy has blocked this file"). Coba unduh ulang ke folder lain; kalau tetap diblokir, kabari admin (solusi permanen = exe bertanda tangan).
+> Di Windows 11 dengan **Smart App Control** aktif, exe yang belum ditandatangani bisa diblokir ("An Application Control policy has blocked this file"). Biasanya ini hanya terjadi saat pertama dibuka setelah diunduh: tunggu sebentar lalu buka lagi. Kalau tetap diblokir, unduh ulang ke folder lain atau kabari admin (solusi permanen = exe bertanda tangan).
 
 ## Pertama kali
 
