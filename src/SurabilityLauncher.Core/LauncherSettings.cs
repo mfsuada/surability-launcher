@@ -13,6 +13,12 @@ public sealed class LauncherSettings
     public bool AdminMode { get; set; }
     public string? AdminProfile { get; set; }
 
+    /// <summary>
+    /// <c>direct</c> (default): start valheim.exe with Doorstop loaded from the profile.
+    /// <c>steam</c>: classic r2modman way, <c>steam.exe -applaunch</c> + the game folder's winhttp.dll proxy.
+    /// </summary>
+    public string LaunchMode { get; set; } = "direct";
+
     public static LauncherSettings Load(DataPaths paths)
     {
         try

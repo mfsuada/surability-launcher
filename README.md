@@ -2,7 +2,7 @@
 
 Mod manager + launcher Valheim khusus grup server **Surability**. Satu file `.exe`, tanpa installer, tanpa login. Pengganti r2modman + file `.r2z` + zip plugin manual.
 
-- Profil terpisah di `Documents\Surability-Valheim\profiles\<Profil>\`. Folder Valheim di Steam tetap bersih (hanya `winhttp.dll` + `doorstop_config.ini` yang disalin kalau belum ada).
+- Profil terpisah di `Documents\Surability-Valheim\profiles\<Profil>\`. Folder Valheim di Steam tetap bersih: launcher tidak menyalin apa pun ke sana.
 - **Sync**: samakan mod di PC-mu dengan daftar resmi server (manifest), satu klik.
 - **Main Surability**: shortcut desktop yang otomatis cek update, Sync kalau perlu, lalu jalankan Valheim.
 - Pasang plugin tambahan cukup drag & drop `.zip`/`.dll`.
@@ -24,7 +24,7 @@ Simpan di folder tetap, misalnya `Documents\Surability-Launcher\` (jangan di Dow
 2. Buka `SurabilityLauncher-win-x64.exe`.
 3. Buka tab **Pengaturan**: folder Valheim dan `steam.exe` biasanya sudah terdeteksi otomatis. Kalau kosong, klik **Deteksi otomatis** atau **Pilih…**, lalu **Simpan pengaturan**.
 4. Klik **Sync** di kanan atas. Muncul preview daftar yang akan dipasang, klik **Terapkan Sync**. Path of Valheiman ±180 MB, total unduhan pertama bisa beberapa ratus MB, tunggu sampai selesai.
-5. Klik **▶ Main Surability**. Valheim dibuka lewat Steam dengan mod. Join server Surability seperti biasa.
+5. Klik **▶ Main Surability**. Kalau Steam belum jalan, launcher membukanya dulu (tunggu sampai login). Valheim lalu dibuka dengan mod dari profilmu. Join server Surability seperti biasa.
 
 ## Shortcut "Main Surability"
 
@@ -81,10 +81,13 @@ Tab **Cari mod** mencari di Thunderstore (Valheim) dan memasang beserta dependen
 ## FAQ
 
 **Game jalan tapi tanpa mod (vanilla).**
-Cek file `winhttp.dll` di folder Valheim (`...\steamapps\common\Valheim\winhttp.dll`). Aplikasi menyalinnya otomatis saat Main kalau belum ada. Kalau antivirus menghapusnya, kembalikan dari karantina lalu Main lagi. Pastikan juga kamu klik **Main Surability**, bukan Play dari Steam.
+Pastikan kamu klik **Main Surability** (atau shortcut-nya), bukan Play dari Steam. Launcher menjalankan `valheim.exe` langsung dan memuat BepInEx dari profil; cara lama ala r2modman (lewat `winhttp.dll` di folder game) tidak lagi jalan di sebagian Windows 11 terbaru. Kalau tetap vanilla, buka tab **Cek log** dan **Profil → Salin diagnosa**, kirim ke admin. Antivirus yang mengkarantina `winhttp.dll` di folder profil juga bisa jadi penyebab.
 
-**Klik Main tapi tidak terjadi apa-apa.**
-Steam harus jalan dan login. Kalau Steam baru dibuka, tunggu sampai siap lalu klik lagi.
+**Klik Main tapi tidak terjadi apa-apa / "Steam belum siap".**
+Steam harus login. Launcher membuka Steam sendiri dan menunggu sampai 2 menit; kalau Steam minta login, login dulu lalu klik Main lagi.
+
+**Cara launch lama (lewat Steam).**
+Tambahkan `"launchMode": "steam"` di `Documents\Surability-Valheim\launcher.json` untuk memakai `steam.exe -applaunch` + `winhttp.dll` di folder game seperti r2modman.
 
 **Sync lama sekali.**
 Unduhan pertama besar (Path of Valheiman ±180 MB, Epic Loot, Therzie, dst.). File yang sudah diunduh disimpan di `Documents\Surability-Valheim\cache\` dan dipakai ulang.

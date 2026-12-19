@@ -39,6 +39,13 @@ public sealed class GenericPlatform : IPlatform
 
     public ICredentialStore Credentials { get; } = new MemoryCredentialStore();
 
+    public bool SupportsDirectLaunch => false;
+    public bool IsSteamReady() => IsProcessRunning("steam");
+
+    public DirectLaunchResult StartGameWithDoorstop(string exePath, IReadOnlyList<string> args, string workingDir,
+        IReadOnlyDictionary<string, string> env, string doorstopDll) =>
+        throw new PlatformNotSupportedException("Launch langsung hanya didukung di Windows.");
+
     public string? RunAndCapture(string exe, string args, TimeSpan timeout) => ProcessUtil.RunAndCapture(exe, args, timeout);
 }
 

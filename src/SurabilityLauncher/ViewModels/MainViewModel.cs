@@ -305,7 +305,12 @@ public sealed partial class MainViewModel : ViewModelBase
                 return;
             }
         }
-        var problem = Svc.PlayModded(profile);
+        string? problem = null;
+        await RunBusyAsync("Menjalankan Valheim…", async () =>
+        {
+            var progress = new Progress<string>(s => SetStatus(s));
+            problem = await Task.Run(() => Svc.PlayModdedAsync(profile, progress, CancellationToken.None));
+        });
         if (problem != null) await Dialogs.InfoAsync("Tidak bisa main", problem);
         else SetStatus($"Valheim dijalankan lewat Steam dengan profil {profile.Name}. Setelah main, cek tab Cek log.");
     }

@@ -147,13 +147,12 @@ public sealed class LauncherService
     public (string? SteamExe, string? GameDir) DetectGame() => GameLocator.Detect(Platform, Settings);
 
     /// <summary>Starts the game modded through Steam. Returns null on success or the problem in Indonesian.</summary>
-    public string? PlayModded(Profile profile)
+    public async Task<string?> PlayModdedAsync(Profile profile, IProgress<string>? progress, CancellationToken ct)
     {
         var (steam, game) = DetectGame();
         var check = GameLauncher.CheckModded(Platform, profile, steam, game);
         if (!check.Ok) return check.Problem;
-        GameLauncher.LaunchModded(Platform, profile, steam!, game!);
-        return null;
+        return await GameLauncher.LaunchModdedAsync(Platform, Settings, profile, steam!, game!, progress, ct).ConfigureAwait(false);
     }
 
     public string? PlayVanilla()

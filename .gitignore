@@ -9,3 +9,4 @@ screenshots/
 .env
 __pycache__/
 TestResults/
+FOLLOWUP-*.md

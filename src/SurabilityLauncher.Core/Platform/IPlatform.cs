@@ -17,9 +17,21 @@ public interface IPlatform
     void CreateShortcut(string shortcutPath, string target, string arguments, string workingDir, string? iconPath, string description);
     ICredentialStore Credentials { get; }
 
+    /// <summary>True when the game can be started directly with Doorstop loaded from the profile.</summary>
+    bool SupportsDirectLaunch { get; }
+
+    /// <summary>Steam is running and a user is logged in (needed for a direct game start).</summary>
+    bool IsSteamReady();
+
+    /// <summary>Starts the game process with Unity Doorstop loaded from <paramref name="doorstopDll"/>.</summary>
+    DirectLaunchResult StartGameWithDoorstop(string exePath, IReadOnlyList<string> args, string workingDir,
+        IReadOnlyDictionary<string, string> env, string doorstopDll);
+
     /// <summary>Runs a command and returns trimmed stdout, or null if it failed.</summary>
     string? RunAndCapture(string exe, string args, TimeSpan timeout);
 }
+
+public sealed record DirectLaunchResult(int ProcessId, bool DoorstopLoaded, string Detail);
 
 public interface ICredentialStore
 {

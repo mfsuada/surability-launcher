@@ -66,6 +66,32 @@ public sealed class WindowsPlatform : IPlatform
 
     public ICredentialStore Credentials { get; } = new WindowsCredentialStore();
 
+    public bool SupportsDirectLaunch => Environment.Is64BitProcess;
+
+    public bool IsSteamReady()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess");
+        var pid = key?.GetValue("pid") is int p ? p : 0;
+        var user = key?.GetValue("ActiveUser") is int u ? u : 0;
+        if (pid == 0 || user == 0) return false;
+        try
+        {
+            using var proc = Process.GetProcessById(pid);
+            return proc.ProcessName.Equals("steam", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    public DirectLaunchResult StartGameWithDoorstop(string exePath, IReadOnlyList<string> args, string workingDir,
+        IReadOnlyDictionary<string, string> env, string doorstopDll)
+    {
+        var r = WindowsDoorstopInjector.Start(exePath, args, workingDir, env, doorstopDll, TimeSpan.FromSeconds(20));
+        return new DirectLaunchResult(r.ProcessId, r.Injected, r.Detail);
+    }
+
     public string? RunAndCapture(string exe, string args, TimeSpan timeout) => ProcessUtil.RunAndCapture(exe, args, timeout);
 
     [ComImport, Guid("00021401-0000-0000-C000-000000000046")]

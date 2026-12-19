@@ -82,7 +82,8 @@ public sealed partial class PlayViewModel : ObservableObject
             }
             Status = "Menjalankan Valheim lewat Steam…";
             Indeterminate = true;
-            var problem = _svc.PlayModded(profile);
+            var launchProgress = new Progress<string>(s => Status = s);
+            var problem = await Task.Run(() => _svc.PlayModdedAsync(profile, launchProgress, CancellationToken.None));
             if (problem != null)
             {
                 Fail(problem);
