@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SurabilityLauncher.ViewModels"
+             x:Class="SurabilityLauncher.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+  <ScrollViewer>
+    <StackPanel Spacing="6" Margin="0,4,12,12" MaxWidth="860" HorizontalAlignment="Left">
+      <TextBlock Classes="h2" Text="Game" Margin="0" />
+      <TextBlock Text="Folder Valheim (berisi valheim.exe)" />
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBox Text="{Binding GameDir}" />
+        <Button Grid.Column="1" Content="Pilih…" Command="{Binding BrowseGameDirCommand}" Margin="8,0,0,0" />
+      </Grid>
+      <TextBlock Text="steam.exe" Margin="0,6,0,0" />
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBox Text="{Binding SteamExe}" />
+        <Button Grid.Column="1" Content="Pilih…" Command="{Binding BrowseSteamCommand}" Margin="8,0,0,0" />
+      </Grid>
+      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+        <Button Content="Deteksi otomatis" Command="{Binding DetectCommand}" />
+        <TextBlock Text="{Binding DetectInfo}" Classes="muted" VerticalAlignment="Center" />
+      </StackPanel>
+
+      <TextBlock Classes="h2" Text="Manifest" />
+      <TextBlock Text="URL manifest" />
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBox Text="{Binding ManifestUrl}" />
+        <Button Grid.Column="1" Content="Default" Command="{Binding ResetManifestUrlCommand}" Margin="8,0,0,0" />
+      </Grid>
+      <Button Content="Simpan pengaturan" Classes="accent" Command="{Binding SaveCommand}" Margin="0,8,0,0" />
+
+      <TextBlock Classes="h2" Text="Mode admin" Margin="0,24,0,6" />
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="Khusus PC admin (Tuan Besar). Teman-teman tidak perlu ini dan tidak perlu login apa pun. Mode admin menampilkan saklar Publish/Pribadi dan tombol Publish manifest." />
+      <ToggleSwitch IsChecked="{Binding AdminMode}" OnContent="Mode admin aktif" OffContent="Mode admin mati" />
+      <TextBlock Text="{Binding TokenStatus}" TextWrapping="Wrap" />
+      <WrapPanel>
+        <Button Content="Ganti token…" Command="{Binding ChangeTokenCommand}" Margin="0,0,8,8" />
+        <Button Content="Pakai token gh" Command="{Binding UseGhTokenCommand}" Margin="0,0,8,8" ToolTip.Tip="Ambil token dari GitHub CLI (gh auth token)" />
+        <Button Content="Hapus token" Command="{Binding DeleteTokenCommand}" Margin="0,0,8,8" />
+      </WrapPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

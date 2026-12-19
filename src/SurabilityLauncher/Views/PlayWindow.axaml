@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:SurabilityLauncher.ViewModels"
+        x:Class="SurabilityLauncher.Views.PlayWindow"
+        x:DataType="vm:PlayViewModel"
+        Title="{Binding Title}" Icon="/Assets/app.ico"
+        Width="520" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterScreen" Background="#121620">
+  <StackPanel Margin="20" Spacing="10">
+    <StackPanel Orientation="Horizontal" Spacing="12">
+      <Image Source="/Assets/logo.png" Width="40" Height="40" />
+      <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+    </StackPanel>
+    <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="14" />
+    <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Classes="muted" />
+    <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" IsIndeterminate="{Binding Indeterminate}" />
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <Button Content="Buka launcher" Command="{Binding OpenLauncherCommand}" />
+      <Button Content="Tutup" Command="{Binding CloseCommand}" />
+    </StackPanel>
+  </StackPanel>
+</Window>

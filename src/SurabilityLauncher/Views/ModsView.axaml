@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SurabilityLauncher.ViewModels"
+             x:Class="SurabilityLauncher.Views.ModsView"
+             x:DataType="vm:MainViewModel">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:ModItemViewModel">
+      <Border Classes="card">
+        <Grid ColumnDefinitions="Auto,*,Auto,90,Auto,Auto">
+          <ToggleSwitch IsChecked="{Binding IsEnabled}" IsEnabled="{Binding CanToggle}" OnContent="" OffContent=""
+                        VerticalAlignment="Center" Margin="0,0,6,0" ToolTip.Tip="Aktif / nonaktif" />
+          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Subtitle}" Classes="muted" />
+          </StackPanel>
+          <Border Grid.Column="2" Classes="badge" Background="{Binding BadgeBrush}" IsVisible="{Binding HasBadge}">
+            <TextBlock Text="{Binding Badge}" />
+          </Border>
+          <TextBlock Grid.Column="3" Text="{Binding VersionText}" VerticalAlignment="Center" HorizontalAlignment="Right" Opacity="0.8" />
+          <ToggleSwitch Grid.Column="4" IsVisible="{Binding ShowPublish}" IsEnabled="{Binding CanEditPublish}"
+                        IsChecked="{Binding Publish}" OnContent="Publish" OffContent="Pribadi" Margin="14,0,0,0"
+                        ToolTip.Tip="{Binding PublishTip}" />
+          <Button Grid.Column="5" Content="Hapus" IsVisible="{Binding CanRemove}" Command="{Binding RemoveCommand}" Margin="10,0,0,0" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid RowDefinitions="Auto,*">
+    <Border Grid.Row="0" BorderBrush="#3A4A66" BorderThickness="2" CornerRadius="8" Padding="14,10" Margin="0,4,0,8" Background="#151B28">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="Tarik &amp; lepas file plugin (.zip / .dll) ke jendela ini" FontWeight="SemiBold" />
+          <TextBlock Classes="muted" Text="Otomatis dipasang ke BepInEx\plugins\&lt;Nama&gt;\ di profil aktif, dengan struktur folder yang benar." />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+          <Button Content="Pasang file…" Command="{Binding InstallFileCommand}" />
+          <Button Content="Buka folder profil" Command="{Binding OpenProfileFolderCommand}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Margin="0,0,12,12">
+        <TextBlock Classes="h2" Text="{Binding ManifestCountText}" Margin="0,4,0,6" />
+        <ItemsControl ItemsSource="{Binding ManifestMods}" />
+        <TextBlock Classes="h2" Text="{Binding OffManifestCountText}" />
+        <TextBlock Classes="muted" Margin="0,0,0,6"
+                   Text="Mod tambahan milikmu. Sync tidak pernah menghapus atau menonaktifkan mod di sini; hapus manual kalau perlu." />
+        <ItemsControl ItemsSource="{Binding OffManifestMods}" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SurabilityLauncher.ViewModels"
+             x:Class="SurabilityLauncher.Views.LogView"
+             x:DataType="vm:LogCheckViewModel">
+  <DockPanel Margin="0,4,0,0">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+      <StackPanel>
+        <TextBlock Text="{Binding Header}" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Summary}" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,0" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+        <Button Content="Baca ulang log" Command="{Binding RefreshCommand}" />
+      </StackPanel>
+    </Grid>
+    <ScrollViewer>
+      <StackPanel Margin="0,0,12,12" IsVisible="{Binding HasLog}">
+        <TextBlock Classes="h2" Text="{Binding IssuesTitle}" />
+        <ItemsControl ItemsSource="{Binding Issues}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Border Classes="card" Background="#3A1D1D"><SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" /></Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="h2" Text="{Binding NotLoadedTitle}" />
+        <ItemsControl ItemsSource="{Binding NotLoaded}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Border Classes="card" Background="#3A2E1D"><TextBlock Text="{Binding}" /></Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="h2" Text="{Binding ErrorsTitle}" />
+        <ItemsControl ItemsSource="{Binding ErrorGroups}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:ErrorGroupViewModel">
+              <Expander Header="{Binding Header}" HorizontalAlignment="Stretch" Margin="0,2">
+                <SelectableTextBlock Text="{Binding Samples}" Classes="mono" TextWrapping="Wrap" />
+              </Expander>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="h2" Text="{Binding LoadedTitle}" />
+        <ItemsControl ItemsSource="{Binding Loaded}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Border Classes="card" Margin="0,0,6,6" Background="#1D2E24"><TextBlock Text="{Binding}" FontSize="12" /></Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

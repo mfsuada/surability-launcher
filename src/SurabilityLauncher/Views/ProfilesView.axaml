@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SurabilityLauncher.ViewModels"
+             x:Class="SurabilityLauncher.Views.ProfilesView"
+             x:DataType="vm:MainViewModel">
+  <ScrollViewer>
+    <StackPanel Spacing="8" Margin="0,4,12,12" MaxWidth="820" HorizontalAlignment="Left">
+      <TextBlock Classes="h2" Text="Profil" Margin="0,0,0,0" />
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="Tiap profil = folder BepInEx sendiri. Folder game Valheim di Steam tetap bersih." />
+      <ListBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MaxHeight="220" Background="#151B28" CornerRadius="6" />
+      <WrapPanel>
+        <Button Content="Profil baru…" Command="{Binding NewProfileCommand}" Margin="0,0,8,8" />
+        <Button Content="Buka folder profil" Command="{Binding OpenProfileFolderCommand}" Margin="0,0,8,8" />
+        <Button Content="Buka LogOutput.log" Command="{Binding OpenLogFileCommand}" Margin="0,0,8,8" />
+        <Button Content="Hapus profil…" Command="{Binding DeleteProfileCommand}" Margin="0,0,8,8" />
+      </WrapPanel>
+
+      <TextBlock Classes="h2" Text="Shortcut desktop" />
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="Membuat &quot;Main &lt;profil&gt;&quot; di desktop: sekali klik = cek manifest, Sync bila perlu, lalu Valheim jalan." />
+      <Button Content="Buat shortcut Main (profil aktif)" Command="{Binding CreateShortcutCommand}" />
+
+      <TextBlock Classes="h2" Text="Import dari r2modman" />
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="File .r2z: mod diunduh ulang dari Thunderstore + config ikut. Folder profil r2modman: disalin apa adanya (r2modman tidak diubah)." />
+      <WrapPanel>
+        <Button Content="Import file .r2z…" Command="{Binding ImportR2zCommand}" Margin="0,0,8,8" />
+        <Button Content="Import folder profil r2modman…" Command="{Binding ImportR2FolderCommand}" Margin="0,0,8,8" />
+      </WrapPanel>
+
+      <TextBlock Classes="h2" Text="Bantuan" />
+      <Button Content="Salin diagnosa ke clipboard" Command="{Binding CopyDiagnosticsCommand}" />
+      <TextBlock Classes="muted" Text="{Binding DataDir, StringFormat='Folder data: {0}'}" />
+      <TextBlock Classes="muted" Text="{Binding AppVersion, StringFormat='Versi aplikasi: {0}'}" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

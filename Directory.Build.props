@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version Condition="'$(Version)' == ''">0.1.0-dev</Version>
+    <Authors>Fajar Suada</Authors>
+    <Product>Surability Launcher</Product>
+    <Copyright>Surability</Copyright>
+  </PropertyGroup>
+</Project>

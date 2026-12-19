@@ -1,0 +1,11 @@
+bin/
+obj/
+dist/
+screenshots/
+*.user
+.vs/
+.idea/
+*.swp
+.env
+__pycache__/
+TestResults/
