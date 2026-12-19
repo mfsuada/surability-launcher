@@ -97,7 +97,7 @@ public class SyncExecutorTests : IDisposable
         Assert.True(result.Success, string.Join("; ", result.Failed));
         Assert.True(p.HasBepInEx);
         Assert.True(File.Exists(Path.Combine(p.PluginsDir, "Auth-Mod", "Mod.dll")));
-        Assert.True(File.Exists(Path.Combine(p.PluginsDir, "MyPlugin", "MyPlugin", "MyPlugin.dll")));
+        Assert.True(File.Exists(Path.Combine(p.PluginsDir, "MyPlugin", "MyPlugin.dll")));
         Assert.Equal(cfg, File.ReadAllBytes(Path.Combine(p.ConfigDir, "a.cfg")));
         var s = p.LoadState();
         Assert.Equal(4, s.SyncedRevision);

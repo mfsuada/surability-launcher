@@ -10,6 +10,22 @@ public class ZipLayoutTests
 {
     private static string[] Targets(IEnumerable<InstallTarget> t) => t.Select(x => x.Target).OrderBy(x => x, StringComparer.Ordinal).ToArray();
 
+    [Fact]
+    public void DetectLocal_OwnPluginZip_FlattensPluginsNameLevel()
+    {
+        // Friend-kit format: plugins/PovEpicRings/PovEpicRings.dll must become BepInEx/plugins/PovEpicRings/PovEpicRings.dll.
+        var l = ZipLayout.DetectLocal(new[] { "manifest.json", "icon.png", "README.md", "plugins/PovEpicRings/PovEpicRings.dll" }, "Fajar-PovEpicRings-1.0.0", "PovEpicRings");
+        var g = Assert.Single(l.Groups);
+        Assert.Equal(new[] { "BepInEx/plugins/PovEpicRings/PovEpicRings.dll" }, Targets(g.Files));
+    }
+
+    [Fact]
+    public void DetectLocal_PluginSubfolderWithOtherName_IsKept()
+    {
+        var l = ZipLayout.DetectLocal(new[] { "manifest.json", "plugins/Assets/a.bundle", "plugins/PovEpicRings/PovEpicRings.dll" }, "stem", "PovEpicRings");
+        Assert.Equal(new[] { "BepInEx/plugins/PovEpicRings/Assets/a.bundle", "BepInEx/plugins/PovEpicRings/PovEpicRings/PovEpicRings.dll" }, Targets(Assert.Single(l.Groups).Files));
+    }
+
     // ---- MapThunderstore ----
 
     [Fact]

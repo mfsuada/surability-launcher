@@ -12,6 +12,8 @@ public sealed class CliArgs
     public bool ShowPublishPreview { get; private set; }
     public string? PlayProfile { get; private set; }
     public bool NoLaunch { get; private set; }
+    public List<string> GuiInstall { get; } = new();
+    public string? Select { get; private set; }
 
     private static readonly string[] HeadlessCommands =
     {
@@ -44,6 +46,12 @@ public sealed class CliArgs
                     break;
                 case "--show-publish-preview":
                     a.ShowPublishPreview = true;
+                    break;
+                case "--select":
+                    if (i + 1 < args.Length) a.Select = args[++i];
+                    break;
+                case "--gui-install":
+                    if (i + 1 < args.Length) a.GuiInstall.Add(args[++i]);
                     break;
                 case "--no-launch":
                     a.NoLaunch = true;

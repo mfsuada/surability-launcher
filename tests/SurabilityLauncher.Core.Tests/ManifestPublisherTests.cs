@@ -285,7 +285,7 @@ public class ManifestPublisherTests : IDisposable
         var e = Assert.Single(Install.PackageInstaller.InstallLocalFile(p, zipPath));
         Assert.Equal("P", e.Id);
         Assert.Equal("1.0.0", e.Version);
-        Assert.Equal("payload", File.ReadAllText(Path.Combine(p.PluginsDir, "P", "P", "P.dll")));
+        Assert.Equal("payload", File.ReadAllText(Path.Combine(p.PluginsDir, "P", "P.dll")));
     }
 
     // ---- BuildCandidate ----

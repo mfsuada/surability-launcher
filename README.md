@@ -15,6 +15,8 @@ Ambil `SurabilityLauncher-win-x64.exe` dari halaman **[Releases](https://github.
 Simpan di folder tetap, misalnya `Documents\Surability-Launcher\` (jangan di Downloads kalau sering dibersihkan, karena shortcut menunjuk ke file ini).
 
 > Windows SmartScreen bisa bilang "Windows protected your PC" karena exe ini belum ditandatangani. Klik **More info → Run anyway**.
+>
+> Di Windows 11 dengan **Smart App Control** aktif, exe yang belum ditandatangani bisa diblokir ("An Application Control policy has blocked this file"). Coba unduh ulang ke folder lain; kalau tetap diblokir, kabari admin (solusi permanen = exe bertanda tangan).
 
 ## Pertama kali
 

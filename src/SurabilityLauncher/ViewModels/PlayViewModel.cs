@@ -49,7 +49,9 @@ public sealed partial class PlayViewModel : ObservableObject
                 var m = fetched.Manifest;
                 Detail = fetched.FromCache ? $"Offline, pakai manifest r{m.Revision} dari cache." : $"Manifest r{m.Revision}: {m.Notes}";
                 var plan = _svc.Plan(profile, m);
-                if (plan.HasChanges)
+                // Config-only differences (BepInEx rewrites cfgs on every run) don't trigger a Sync from the shortcut;
+                // forced configs are re-applied on a new revision or an explicit Sync.
+                if (plan.HasPackageChanges || plan.RevisionAhead)
                 {
                     Status = $"Sync {plan.Actions.Count} perubahan…";
                     var progress = new Progress<SyncProgress>(p =>

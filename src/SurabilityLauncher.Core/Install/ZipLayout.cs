@@ -136,6 +136,14 @@ public static class ZipLayout
             var targets = MapThunderstore(kept.Select(k => k.Normalized), name, keepMeta: false)
                 .Select(t => t with { Entry = kept.First(k => k.Normalized == t.Entry).Original })
                 .ToList();
+            // "plugins/<Name>/<Name>.dll" would end up in plugins/<Name>/<Name>/; drop the redundant level
+            // so the folder matches what r2modman-era manual installs look like.
+            var nested = $"BepInEx/plugins/{name}/{name}/";
+            var pluginTargets = targets.Where(t => t.Target.StartsWith($"BepInEx/plugins/{name}/", StringComparison.Ordinal)).ToList();
+            if (pluginTargets.Count > 0 && pluginTargets.All(t => t.Target.StartsWith(nested, StringComparison.OrdinalIgnoreCase)))
+                targets = targets.Select(t => t.Target.StartsWith(nested, StringComparison.OrdinalIgnoreCase)
+                    ? t with { Target = $"BepInEx/plugins/{name}/{t.Target[nested.Length..]}" }
+                    : t).ToList();
             return new LocalLayout(LocalLayoutKind.Thunderstore, new[] { new InstallGroup(name, targets) });
         }
 

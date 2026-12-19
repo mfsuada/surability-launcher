@@ -33,7 +33,7 @@ public sealed partial class MainViewModel : ViewModelBase
         Settings = new SettingsViewModel(this);
         AdminTab = new AdminViewModel(this);
         _selectedTab = TabFromName(args.Tab);
-        ReloadProfiles(svc.Settings.ActiveProfile);
+        ReloadProfiles(args.Profile != null && ProfileManager.IsValidName(args.Profile) ? args.Profile : svc.Settings.ActiveProfile);
         _ = StartupAsync();
     }
 
@@ -97,6 +97,12 @@ public sealed partial class MainViewModel : ViewModelBase
         await RefreshAsync();
         _ = CheckAppUpdateAsync();
         if (SelectedTab == TabLog) LogCheck.Refresh();
+        if (SelectedTab == TabConfig)
+        {
+            Config.Reload();
+            if (_args.Select != null) Config.SelectedFile = Config.Files.FirstOrDefault(f => f.Equals(_args.Select, StringComparison.OrdinalIgnoreCase));
+        }
+        if (_args.GuiInstall.Count > 0) await InstallFilesAsync(_args.GuiInstall);
         if (_args.ShowSyncPreview) await SyncAsync();
         if (_args.ShowPublishPreview) await AdminTab.PreparePublishCommand.ExecuteAsync(null);
     }

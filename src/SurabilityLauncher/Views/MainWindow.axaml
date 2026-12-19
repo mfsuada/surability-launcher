@@ -5,7 +5,7 @@
         x:Class="SurabilityLauncher.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="{Binding Title}" Icon="/Assets/app.ico"
-        Width="1200" Height="780" MinWidth="900" MinHeight="560"
+        Width="1280" Height="800" MinWidth="900" MinHeight="560"
         WindowStartupLocation="CenterScreen" Background="#121620">
   <DockPanel>
     <Border DockPanel.Dock="Top" Background="#161B26" Padding="16,10" BorderBrush="#232A3A" BorderThickness="0,0,0,1">
@@ -14,13 +14,13 @@
           <Image Source="/Assets/logo.png" Width="38" Height="38" />
           <StackPanel VerticalAlignment="Center">
             <TextBlock Text="Surability Launcher" FontSize="19" FontWeight="SemiBold" />
-            <TextBlock Text="{Binding ManifestStatus}" Classes="muted" MaxWidth="520" TextTrimming="CharacterEllipsis"
+            <TextBlock Text="{Binding ManifestStatus}" Classes="muted" MaxWidth="400" TextTrimming="CharacterEllipsis"
                        ToolTip.Tip="{Binding ManifestStatus}" />
           </StackPanel>
         </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <TextBlock Text="Profil" VerticalAlignment="Center" Opacity="0.7" />
-          <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="170" />
+          <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="150" />
           <Button Content="Cek update" Command="{Binding RefreshCommand}" />
           <Button Command="{Binding SyncCommand}" ToolTip.Tip="Samakan profil dengan manifest server (preview dulu)">
             <StackPanel Orientation="Horizontal">

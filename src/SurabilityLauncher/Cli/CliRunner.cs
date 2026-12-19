@@ -11,6 +11,7 @@ public static class CliRunner
 {
     public static async Task<int> RunAsync(CliArgs args)
     {
+        UseUtf8Output();
         if (args.Command == "--version") { Console.WriteLine(AppInfo.Version); return 0; }
         if (args.Command == "--help") { Console.WriteLine(CliArgs.Help); return 0; }
 
@@ -38,6 +39,21 @@ public static class CliRunner
             AppLog.Error($"{args.Command} failed", ex);
             Console.Error.WriteLine($"GAGAL: {ex.Message}");
             return 1;
+        }
+    }
+
+    private static void UseUtf8Output()
+    {
+        try
+        {
+            Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+        }
+        catch (IOException)
+        {
+            // No console (stdout is a pipe): write UTF-8 to the redirected handle directly.
+            var utf8 = new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false)) { AutoFlush = true };
+            Console.SetOut(utf8);
+            Console.SetError(utf8);
         }
     }
 
