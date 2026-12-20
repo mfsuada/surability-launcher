@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "name": "Surability",
-  "revision": 2,
-  "updatedAt": "2026-12-20T11:30:00+07:00",
-  "notes": "r2: Path of Valheiman 7.5.7 -> 7.6.3 (sama dengan server, wajib update)",
+  "revision": 3,
+  "updatedAt": "2026-12-20T11:50:00+07:00",
+  "notes": "r3: SeneaL PoV Bridge 6.5.1 -> 6.8.0 (dukungan skill gem di socket item PoV 7.6.x)",
   "game": {
     "steamAppId": 892970,
     "valheimVersion": "1.0.32"
@@ -30,7 +30,7 @@
     },
     {
       "package": "SatanicPanic-SeneaL_PoV_Bridge",
-      "version": "6.5.1",
+      "version": "6.8.0",
       "required": true
     },
     {
