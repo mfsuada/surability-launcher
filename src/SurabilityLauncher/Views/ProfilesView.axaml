@@ -18,7 +18,7 @@
 
       <TextBlock Classes="h2" Text="Shortcut desktop" />
       <TextBlock Classes="muted" TextWrapping="Wrap"
-                 Text="Membuat &quot;Main &lt;profil&gt;&quot; di desktop: sekali klik = cek manifest, Sync bila perlu, lalu Valheim jalan." />
+                 Text="Membuat &quot;Main &lt;profil&gt;&quot; di desktop: membuka launcher dengan profil ini dan langsung cek update (manifest, Thunderstore, versi launcher). Main tetap lewat tombol Main." />
       <Button Content="Buat shortcut Main (profil aktif)" Command="{Binding CreateShortcutCommand}" />
 
       <TextBlock Classes="h2" Text="Import dari r2modman" />

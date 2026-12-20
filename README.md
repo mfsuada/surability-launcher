@@ -4,7 +4,8 @@ Mod manager + launcher Valheim khusus grup server **Surability**. Satu file `.ex
 
 - Profil terpisah di `Documents\Surability-Valheim\profiles\<Profil>\`. Folder Valheim di Steam tetap bersih: launcher tidak menyalin apa pun ke sana.
 - **Sync**: samakan mod di PC-mu dengan daftar resmi server (manifest), satu klik.
-- **Main Surability**: shortcut desktop yang otomatis cek update, Sync kalau perlu, lalu jalankan Valheim.
+- **Main Surability**: shortcut desktop yang membuka launcher dengan profilmu dan langsung cek update. Main lewat tombol **▶ Main Surability**.
+- **Notifikasi update**: manifest baru, plugin custom, versi baru di Thunderstore, dan versi launcher baru. Dicek saat dibuka dan tiap 30 menit.
 - Pasang plugin tambahan cukup drag & drop `.zip`/`.dll`.
 - Cek log setelah main: plugin mana yang termuat, gagal, atau error.
 
@@ -28,9 +29,26 @@ Simpan di folder tetap, misalnya `Documents\Surability-Launcher\` (jangan di Dow
 
 ## Shortcut "Main Surability"
 
-Tab **Profil → Buat shortcut Main (profil aktif)** membuat `Main Surability.lnk` di desktop. Sekali klik: cek manifest, Sync kalau ada update (tidak pernah menghapus mod tambahanmu), lalu Valheim jalan. Jendela kecilnya menutup sendiri.
+Tab **Profil → Buat shortcut Main (profil aktif)** membuat `Main Surability.lnk` di desktop (target: `SurabilityLauncher-win-x64.exe --profile "Surability"`). Klik shortcut = launcher terbuka dengan profil itu dan langsung cek update. Kalau ada banner update, klik **Sync** dulu, lalu **▶ Main Surability**. Game hanya jalan lewat tombol **Main**.
 
-Kalau exe dipindah ke folder lain, buat ulang shortcut-nya.
+- Shortcut lama (v0.1.0/v0.1.1) masih pakai `--play` = langsung Sync lalu main. Buat ulang shortcut-nya kalau mau perilaku baru.
+- Mau tetap sekali klik langsung main? Ubah target shortcut ke `... --play "Surability"`.
+- Kalau profil di shortcut sudah tidak ada, launcher tetap terbuka (profil aktif) dengan peringatan oranye di atas.
+- Kalau exe dipindah ke folder lain, buat ulang shortcut-nya.
+
+## Notifikasi update
+
+Dicek otomatis saat launcher dibuka dan tiap 30 menit selama terbuka. Tombol **Cek update** mengecek ulang sekarang (tanpa cache); angka oranye di tombol itu = jumlah hal yang perlu dilihat. Kalau internet putus, baris kecil di kanan bawah menulis `Cek update gagal: …` dan launcher tetap jalan.
+
+- **Manifest baru** (banner oranye di atas): "Manifest rN tersedia — profil masih rM", catatan admin, daftar perubahan (mod yang di-update, plugin custom seperti PovEpicRings/PovLevelStars, config wajib, mod yang dikeluarkan dari manifest) dan tombol **Sync**.
+- **Thunderstore**: semua mod Thunderstore di profilmu dibandingkan dengan versi terbaru di Thunderstore.
+  - Mod dari manifest tetap di versi manifest (= versi server; server menolak versi lain). Muncul info "versi baru ada di Thunderstore, menunggu admin update server", tanpa tombol update.
+  - Mod tambahanmu (di luar manifest) punya tombol **Update**: satu mod, dengan konfirmasi, tidak pernah otomatis. Tutup Valheim dulu.
+  - Mode admin: daftar yang sama jadi pengingat untuk admin (update server, lalu publish manifest baru). Mod manifest tidak pernah di-update otomatis.
+- **Launcher baru**: banner biru "Launcher vX tersedia" dengan tombol **Unduh** (buka unduhan exe di browser). Tutup launcher, ganti file exe lama dengan yang baru (nama file sama), buka lagi.
+- **Main** saat profil belum di-Sync ke manifest terbaru: muncul peringatan "Manifest belum di-sync (profil rM, manifest rN)" dengan pilihan **Sync dulu / Tetap main / Batal**.
+
+Hasil cek Thunderstore dan GitHub disimpan 30 menit di `cache\update-check.json` supaya buka-tutup launcher tidak membebani server. Kalau `cache\thunderstore-index.json` (dari tab **Cari mod**) masih kurang dari sehari, versi diambil dari situ; selain itu satu request per mod ke API Thunderstore.
 
 ## Sync dan badge "Ada update"
 
@@ -109,13 +127,15 @@ Klik **Sync** lalu cek tab **Cek log**. Mod tambahan di grup "Di luar manifest" 
 ## Baris perintah
 
 ```
-SurabilityLauncher.exe --play [profil]            # sama dengan shortcut Main
+SurabilityLauncher.exe --profile <profil>         # buka launcher dengan profil itu (dipakai shortcut Main)
+SurabilityLauncher.exe --play [profil]            # langsung main: cek manifest, Sync bila perlu, lalu Valheim jalan
+SurabilityLauncher.exe --check-updates [profil]   # cek update (manifest, plugin, Thunderstore, launcher)
 SurabilityLauncher.exe --sync <profil> [--yes]    # tanpa --yes hanya preview
 SurabilityLauncher.exe --install <file> --profile <profil>
 SurabilityLauncher.exe --toggle <profil> <mod> on|off
 SurabilityLauncher.exe --check-log <profil>
 SurabilityLauncher.exe --import-r2 <folder|file.r2z> <profil>
-SurabilityLauncher.exe --create-shortcut [profil]
+SurabilityLauncher.exe --create-shortcut [profil] [--dir <folder>]   # default di desktop
 SurabilityLauncher.exe --help
 ```
 

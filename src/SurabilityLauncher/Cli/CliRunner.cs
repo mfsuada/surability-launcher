@@ -1,8 +1,10 @@
 using SurabilityLauncher.Core;
 using SurabilityLauncher.Core.Admin;
+using SurabilityLauncher.Core.Cli;
 using SurabilityLauncher.Core.Import;
 using SurabilityLauncher.Core.Manifest;
 using SurabilityLauncher.Core.Services;
+using SurabilityLauncher.Core.Updates;
 using SurabilityLauncher.Services;
 
 namespace SurabilityLauncher.Cli;
@@ -29,7 +31,8 @@ public static class CliRunner
                 "--check-log" => CheckLog(svc, Arg(args, 0, svc.Settings.ActiveProfile)),
                 "--list" => List(svc, Arg(args, 0, svc.Settings.ActiveProfile)),
                 "--import-r2" => await ImportR2(svc, args),
-                "--create-shortcut" => Shortcut(svc, Arg(args, 0, AppInfo.DefaultProfileName)),
+                "--create-shortcut" => Shortcut(svc, Arg(args, 0, AppInfo.DefaultProfileName), args.Dir),
+                "--check-updates" => await CheckUpdates(svc, Arg(args, 0, svc.Settings.ActiveProfile)),
                 "--publish-preview" => await PublishPreview(svc, Arg(args, 0, svc.Settings.ActiveProfile)),
                 _ => Usage(),
             };
@@ -162,11 +165,36 @@ public static class CliRunner
         return result.Failed.Count == 0 ? 0 : 1;
     }
 
-    private static int Shortcut(LauncherService svc, string profileName)
+    private static int Shortcut(LauncherService svc, string profileName, string? dir)
     {
         var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Path exe tidak diketahui.");
-        Console.WriteLine($"Shortcut dibuat: {svc.CreateDesktopShortcut(profileName, exe)}");
+        var folder = dir == null ? null : Path.GetFullPath(dir);
+        if (folder != null) Directory.CreateDirectory(folder);
+        Console.WriteLine($"Shortcut dibuat: {svc.CreateDesktopShortcut(profileName, exe, folder)}");
+        Console.WriteLine($"Target: \"{exe}\" {LauncherService.ShortcutArguments(profileName)}");
         return 0;
+    }
+
+    private static async Task<int> CheckUpdates(LauncherService svc, string profileName)
+    {
+        if (!svc.Profiles.Exists(profileName)) { Console.WriteLine($"Profil {profileName} tidak ditemukan."); return 1; }
+        var profile = svc.Profiles.Get(profileName);
+        var fetched = await svc.FetchManifestAsync(CancellationToken.None);
+        var service = new UpdateCheckService(Core.Util.Http.Client, svc.Paths, AppInfo.Version);
+        var r = await service.CheckAsync(new UpdateCheckRequest(profile, fetched, svc.Settings.AdminMode, Force: true), CancellationToken.None);
+        Console.WriteLine($"Profil {profile.Name} ({(r.IsAdmin ? "admin" : "teman")}): {r.Count} update");
+        if (r.Manifest is { } m)
+        {
+            Console.WriteLine($"Manifest r{m.RemoteRevision}, profil r{m.ProfileRevision}{(m.NeedsAttention ? " — perlu Sync" : " — sesuai")}{(m.Notes != null ? $": {m.Notes}" : "")}");
+            foreach (var c in m.Changes) Console.WriteLine($"  * {c}");
+            foreach (var p in m.PluginChanges) Console.WriteLine($"  * {p.Describe()}");
+            foreach (var x in m.Removed) Console.WriteLine($"  - {x} (tidak lagi di manifest)");
+        }
+        foreach (var t in r.Thunderstore)
+            Console.WriteLine($"  Thunderstore: {t.Id} {t.CurrentVersion} → {t.LatestVersion} ({(t.InManifest ? "manifest" : "di luar manifest")})");
+        if (r.Launcher != null) Console.WriteLine($"Launcher v{r.Launcher.Version} tersedia: {r.Launcher.PageUrl}");
+        foreach (var e in r.Errors) Console.WriteLine($"Cek update gagal: {e}");
+        return r.Errors.Count == 0 ? 0 : 1;
     }
 
     private static async Task<int> PublishPreview(LauncherService svc, string profileName)

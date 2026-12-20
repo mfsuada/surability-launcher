@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SurabilityLauncher.Cli;
+using SurabilityLauncher.Core.Cli;
 using SurabilityLauncher.Core;
 using SurabilityLauncher.Core.Admin;
 using SurabilityLauncher.Core.Import;
@@ -10,6 +11,7 @@ using SurabilityLauncher.Core.Manifest;
 using SurabilityLauncher.Core.Profiles;
 using SurabilityLauncher.Core.Services;
 using SurabilityLauncher.Core.Updates;
+using SurabilityLauncher.Core.Util;
 using SurabilityLauncher.Services;
 
 namespace SurabilityLauncher.ViewModels;
@@ -19,6 +21,12 @@ public sealed partial class MainViewModel : ViewModelBase
     public const int TabMods = 0, TabConfig = 1, TabLog = 2, TabSearch = 3, TabProfiles = 4, TabSettings = 5, TabAdmin = 6;
 
     private readonly CliArgs _args;
+    private readonly UpdateCheckService _updateService;
+    private readonly DispatcherTimer _updateTimer;
+    private readonly CancellationTokenSource _lifetime = new();
+    private ManifestFetchResult? _lastFetch;
+    private int _checkGeneration;
+    private bool _started;
     private bool _loadingProfiles;
 
     public MainViewModel(LauncherService svc, IDialogService dialogs, CliArgs args)
@@ -33,7 +41,15 @@ public sealed partial class MainViewModel : ViewModelBase
         Settings = new SettingsViewModel(this);
         AdminTab = new AdminViewModel(this);
         _selectedTab = TabFromName(args.Tab);
-        ReloadProfiles(args.Profile != null && ProfileManager.IsValidName(args.Profile) ? args.Profile : svc.Settings.ActiveProfile);
+        _updateService = new UpdateCheckService(Http.Client, svc.Paths, AppInfo.Version);
+        _updateTimer = new DispatcherTimer { Interval = UpdateCheckInterval };
+        _updateTimer.Tick += (_, _) =>
+        {
+            if (!IsBusy) _ = CheckUpdatesAsync(force: false); // never interrupt a Sync/install; next tick retries
+        };
+        var (start, warning) = StartProfile(args.GuiProfile);
+        ReloadProfiles(start);
+        ProfileWarning = warning; // after ReloadProfiles: selecting a profile clears the warning
         _ = StartupAsync();
     }
 
@@ -53,6 +69,10 @@ public sealed partial class MainViewModel : ViewModelBase
     public ObservableCollection<string> Profiles { get; } = new();
     public ObservableCollection<ModItemViewModel> ManifestMods { get; } = new();
     public ObservableCollection<ModItemViewModel> OffManifestMods { get; } = new();
+    public ObservableCollection<string> ManifestChangeLines { get; } = new();
+    public ObservableCollection<ThunderstoreUpdateItem> ThunderstoreUpdates { get; } = new();
+
+    public static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromMinutes(30);
 
     [ObservableProperty] private string? _selectedProfile;
     [ObservableProperty] private int _selectedTab;
@@ -60,7 +80,13 @@ public sealed partial class MainViewModel : ViewModelBase
     [ObservableProperty] private string _manifestStatus = "Memeriksa manifest…";
     [ObservableProperty] private bool _updateAvailable;
     [ObservableProperty] private string _updateBadge = "";
-    [ObservableProperty] private AppUpdate? _newAppVersion;
+    [ObservableProperty] private LauncherRelease? _newAppVersion;
+    [ObservableProperty] private UpdateReport? _updates;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(UpdateCheckStatus))] private string _updateCheckStatusFull = "";
+
+    /// <summary>Status bar text, kept short (the bar does not trim it); the full text is the tooltip.</summary>
+    public string UpdateCheckStatus => UpdateCheckStatusFull.Length <= 110 ? UpdateCheckStatusFull : UpdateCheckStatusFull[..107] + "…";
+    [ObservableProperty] private string? _profileWarning;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _statusText = "Siap.";
     [ObservableProperty] private double _progressValue;
@@ -70,12 +96,68 @@ public sealed partial class MainViewModel : ViewModelBase
     [ObservableProperty] private bool _isAdmin;
 
     public bool HasNewAppVersion => NewAppVersion != null;
-    public string NewAppVersionText => NewAppVersion == null ? "" : $"Versi baru Surability Launcher tersedia: {NewAppVersion.Version}";
+    public string NewAppVersionText => NewAppVersion == null ? "" : $"Launcher v{NewAppVersion.Version} tersedia (kamu pakai v{AppInfo.Version}).";
 
-    partial void OnNewAppVersionChanged(AppUpdate? value)
+    partial void OnNewAppVersionChanged(LauncherRelease? value)
     {
         OnPropertyChanged(nameof(HasNewAppVersion));
         OnPropertyChanged(nameof(NewAppVersionText));
+    }
+
+    public bool HasProfileWarning => ProfileWarning != null;
+    partial void OnProfileWarningChanged(string? value) => OnPropertyChanged(nameof(HasProfileWarning));
+
+    // ---- Update banners (filled from UpdateReport) ----
+    public bool HasManifestBanner => Updates?.Manifest?.NeedsAttention == true;
+    public string ManifestBannerTitle
+    {
+        get
+        {
+            var m = Updates?.Manifest;
+            if (m == null) return "";
+            return m.IsBehind
+                ? $"Manifest r{m.RemoteRevision} tersedia — profil {SelectedProfile} masih r{m.ProfileRevision}"
+                : $"Profil {SelectedProfile} belum lengkap dibanding manifest r{m.RemoteRevision}";
+        }
+    }
+    public string? ManifestBannerNotes => Updates?.Manifest?.Notes;
+    public bool HasManifestBannerNotes => !string.IsNullOrEmpty(ManifestBannerNotes);
+    public bool HasThunderstoreUpdates => ThunderstoreUpdates.Count > 0;
+    public string ThunderstoreHeader => IsAdmin
+        ? $"Update di Thunderstore ({ThunderstoreUpdates.Count})"
+        : $"Versi baru di Thunderstore ({ThunderstoreUpdates.Count})";
+    public string ThunderstoreHint => IsAdmin
+        ? "Pengingat admin: update server dulu, lalu publish manifest baru. Mod manifest tidak pernah di-update otomatis."
+        : "Mod dari manifest tetap di versi server (versi lain ditolak server). Mod tambahanmu boleh di-update manual.";
+    public int UpdateCount => Updates?.Count ?? 0;
+    public bool HasUpdateCount => UpdateCount > 0;
+
+    partial void OnUpdatesChanged(UpdateReport? value)
+    {
+        ManifestChangeLines.Clear();
+        ThunderstoreUpdates.Clear();
+        if (value?.Manifest is { } m)
+        {
+            foreach (var c in m.Changes) ManifestChangeLines.Add("• " + c);
+            foreach (var p in m.PluginChanges) ManifestChangeLines.Add("• " + p.Describe());
+            foreach (var r in m.Removed) ManifestChangeLines.Add($"• {r}: tidak lagi di manifest (dibiarkan di profil, hapus manual kalau perlu)");
+        }
+        if (value != null)
+            foreach (var u in value.Thunderstore) ThunderstoreUpdates.Add(new ThunderstoreUpdateItem(this, u, value.IsAdmin));
+        NewAppVersion = value?.Launcher;
+        foreach (var name in new[]
+                 {
+                     nameof(HasManifestBanner), nameof(ManifestBannerTitle), nameof(ManifestBannerNotes), nameof(HasManifestBannerNotes),
+                     nameof(HasThunderstoreUpdates), nameof(ThunderstoreHeader), nameof(ThunderstoreHint), nameof(UpdateCount), nameof(HasUpdateCount),
+                 })
+            OnPropertyChanged(name);
+    }
+
+    partial void OnIsAdminChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ThunderstoreHeader));
+        OnPropertyChanged(nameof(ThunderstoreHint));
+        if (Updates != null) _ = CheckUpdatesAsync(force: false, refetchManifest: false);
     }
 
     public Profile? CurrentProfile => SelectedProfile != null && ProfileManager.IsValidName(SelectedProfile) ? Svc.GetOrCreateProfile(SelectedProfile) : null;
@@ -91,11 +173,24 @@ public sealed partial class MainViewModel : ViewModelBase
         _ => TabMods,
     };
 
+    /// <summary>Profile to open with: <c>--profile</c> when it exists, else the active one plus a warning to show.</summary>
+    private (string Name, string? Warning) StartProfile(string? requested)
+    {
+        var active = Svc.Settings.ActiveProfile;
+        if (requested == null) return (active, null);
+        var match = Svc.Profiles.List().FirstOrDefault(p => string.Equals(p, requested, StringComparison.OrdinalIgnoreCase));
+        if (match != null) return (match, null);
+        AppLog.Warn($"--profile {requested}: not found, opened {active}");
+        return (active, $"Profil \"{requested}\" tidak ditemukan, jadi profil {active} yang dibuka. " +
+                        "Kalau profilnya sudah diganti nama atau dihapus, buat ulang shortcut-nya dari tab Profil.");
+    }
+
     private async Task StartupAsync()
     {
         IsAdmin = Svc.Settings.AdminMode;
-        await RefreshAsync();
-        _ = CheckAppUpdateAsync();
+        _started = true;
+        await CheckUpdatesAsync(force: false);
+        _updateTimer.Start();
         if (SelectedTab == TabLog) LogCheck.Refresh();
         if (SelectedTab == TabConfig)
         {
@@ -107,12 +202,93 @@ public sealed partial class MainViewModel : ViewModelBase
         if (_args.ShowPublishPreview) await AdminTab.PreparePublishCommand.ExecuteAsync(null);
     }
 
-    private async Task CheckAppUpdateAsync() => NewAppVersion = await ReleaseChecker.CheckAsync(AppInfo.Version, CancellationToken.None);
+    /// <summary>
+    /// Fetches the manifest (unless <paramref name="refetchManifest"/> is false) and rebuilds the update report.
+    /// Runs off the UI thread; errors only reach the small status line. A newer call supersedes an older one.
+    /// </summary>
+    public async Task CheckUpdatesAsync(bool force, bool refetchManifest = true)
+    {
+        var profile = CurrentProfile;
+        if (profile == null || !_started || _lifetime.IsCancellationRequested) return;
+        var generation = ++_checkGeneration;
+        UpdateCheckStatusFull = "Memeriksa update…";
+        try
+        {
+            if (refetchManifest || _lastFetch == null) await FetchManifestAsync();
+            var request = new UpdateCheckRequest(profile, _lastFetch, Svc.Settings.AdminMode, force);
+            var report = await Task.Run(() => _updateService.CheckAsync(request, _lifetime.Token));
+            if (generation != _checkGeneration || !string.Equals(profile.Name, SelectedProfile, StringComparison.OrdinalIgnoreCase)) return;
+            Updates = report;
+            var when = report.CheckedAt == default ? "" : report.CheckedAt.ToLocalTime().ToString("HH:mm");
+            UpdateCheckStatusFull = report.Errors.Count > 0
+                ? $"Cek update gagal: {string.Join("; ", report.Errors)}"
+                : $"Cek update {when}{(report.FromCache ? " (cache)" : "")} · otomatis tiap 30 menit";
+            if (report.Count > 0) AppLog.Info($"Update check {profile.Name}: manifest {(report.Manifest?.NeedsAttention == true ? $"r{report.Manifest.RemoteRevision}" : "ok")}, " +
+                                              $"{report.Manifest?.PluginChanges.Count ?? 0} plugin, {report.Thunderstore.Count} Thunderstore, launcher {report.Launcher?.Version ?? "-"}");
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Update check failed", ex);
+            if (generation == _checkGeneration) UpdateCheckStatusFull = $"Cek update gagal: {ex.Message}";
+        }
+    }
+
+    /// <summary>Window closed: stop the periodic check and cancel any running one.</summary>
+    public void Shutdown()
+    {
+        _updateTimer.Stop();
+        _lifetime.Cancel();
+    }
 
     [RelayCommand]
     private void OpenNewVersion()
     {
-        if (NewAppVersion != null) Dialogs.OpenUrl(NewAppVersion.Url);
+        if (NewAppVersion != null) Dialogs.OpenUrl(NewAppVersion.PageUrl);
+    }
+
+    [RelayCommand]
+    private void DownloadNewVersion()
+    {
+        if (NewAppVersion != null) Dialogs.OpenUrl(NewAppVersion.ExeUrl ?? NewAppVersion.PageUrl);
+    }
+
+    public async Task UpdateThunderstoreModAsync(ThunderstoreUpdateItem item)
+    {
+        var profile = CurrentProfile;
+        if (profile == null || !item.CanUpdate || !PackageRef.TryParse(item.Id, out var pkg)) return;
+        if (IsBusy)
+        {
+            await Dialogs.InfoAsync("Update mod", "Sedang ada proses lain. Tunggu sampai selesai.");
+            return;
+        }
+        // The list may be older than the profile/manifest on screen: re-check that this is still an off-manifest mod here.
+        var entry = profile.LoadState().Find(item.Id);
+        var pinned = Manifest == null || Manifest.Mods.Any(m => string.Equals(m.Package, item.Id, StringComparison.OrdinalIgnoreCase));
+        if (!string.Equals(Updates?.ProfileName, profile.Name, StringComparison.OrdinalIgnoreCase) || entry == null ||
+            entry.Source == ModSource.Manifest || pinned)
+        {
+            await Dialogs.InfoAsync("Update mod", $"{item.Id} tidak bisa di-update dari sini (mod manifest atau bukan di profil {profile.Name}).");
+            return;
+        }
+        if (Svc.Platform.IsProcessRunning("valheim"))
+        {
+            await Dialogs.InfoAsync("Update mod", "Tutup Valheim dulu sebelum meng-update mod.");
+            return;
+        }
+        if (!await Dialogs.ConfirmAsync("Update mod",
+                $"Update {item.Id} {item.Current} → {item.Latest} di profil {profile.Name}? Hanya mod ini; dependensi yang belum ada ikut dipasang. Config tetap.",
+                null, "Update"))
+            return;
+        await RunBusyAsync($"Update {item.Id}…", async () =>
+        {
+            await Task.Run(() => Svc.InstallFromThunderstoreAsync(profile, pkg with { Version = item.Latest }, null, CancellationToken.None));
+            RebuildModList();
+            SetStatus($"{item.Id} di-update ke {item.Latest}.");
+        });
+        await CheckUpdatesAsync(force: false, refetchManifest: false);
     }
 
     public void ReloadProfiles(string? select)
@@ -140,6 +316,9 @@ public sealed partial class MainViewModel : ViewModelBase
         Config.Reload();
         if (SelectedTab == TabLog) LogCheck.Refresh();
         AdminTab.Reload();
+        ProfileWarning = null;
+        Updates = null; // never show (or act on) the previous profile's list
+        _ = CheckUpdatesAsync(force: false, refetchManifest: false);
     }
 
     partial void OnSelectedTabChanged(int value)
@@ -149,11 +328,16 @@ public sealed partial class MainViewModel : ViewModelBase
         if (value == TabAdmin) AdminTab.Reload();
     }
 
+    /// <summary>"Cek update": everything, bypassing the 30-minute cache.</summary>
     [RelayCommand]
-    private async Task RefreshAsync()
+    private Task RefreshAsync() => CheckUpdatesAsync(force: true);
+
+    private async Task FetchManifestAsync()
     {
-        SetStatus("Memeriksa manifest…");
+        var quiet = IsBusy; // a Sync/install owns the status bar and the mod list right now
+        if (!quiet) SetStatus("Memeriksa manifest…");
         var fetched = await Svc.FetchManifestAsync(CancellationToken.None);
+        _lastFetch = fetched;
         Manifest = fetched.Manifest;
         if (Manifest == null)
             ManifestStatus = $"Manifest tidak bisa diambil (offline?): {fetched.Error}";
@@ -162,6 +346,7 @@ public sealed partial class MainViewModel : ViewModelBase
             var when = DateTimeOffset.TryParse(Manifest.UpdatedAt, out var t) ? t.ToLocalTime().ToString("d MMM yyyy HH:mm") : Manifest.UpdatedAt;
             ManifestStatus = $"Manifest {Manifest.Name} r{Manifest.Revision} · {when}{(fetched.FromCache ? " · OFFLINE (cache)" : "")} — {Manifest.Notes}";
         }
+        if (quiet) return;
         RebuildModList();
         SetStatus(Manifest == null ? "Offline: manifest belum pernah diambil." : "Siap.");
     }
@@ -242,7 +427,7 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         var profile = CurrentProfile;
         if (profile == null) return;
-        if (Manifest == null) await RefreshAsync();
+        if (Manifest == null) await FetchManifestAsync();
         var m = Manifest;
         if (m == null)
         {
@@ -264,6 +449,7 @@ public sealed partial class MainViewModel : ViewModelBase
                 st.SyncedAt = DateTimeOffset.Now;
                 profile.SaveState(st);
                 RebuildModList();
+                _ = CheckUpdatesAsync(force: false, refetchManifest: false);
             }
             await Dialogs.InfoAsync("Sync", $"Profil {profile.Name} sudah sama dengan manifest r{m.Revision}.");
             return;
@@ -287,6 +473,7 @@ public sealed partial class MainViewModel : ViewModelBase
             var extra = result.DependenciesAdded.Select(d => "+ dependensi " + d).Concat(result.Failed.Select(f => "GAGAL " + f)).ToList();
             await Dialogs.InfoAsync("Sync", summary, extra.Count > 0 ? string.Join("\n", extra) : null);
         });
+        await CheckUpdatesAsync(force: false, refetchManifest: false);
     }
 
     [RelayCommand]
@@ -296,13 +483,21 @@ public sealed partial class MainViewModel : ViewModelBase
         if (profile == null) return;
         if (Manifest != null)
         {
+            // Warn, don't block: the server rejects clients whose mod versions differ from its own.
             var plan = Svc.Plan(profile, Manifest);
-            if (plan.HasPackageChanges &&
-                await Dialogs.ConfirmAsync("Belum sinkron", $"Profil {profile.Name} belum sama dengan manifest r{Manifest.Revision}. Sync dulu?",
-                    null, "Sync dulu", "Main saja"))
+            if (plan.RevisionAhead || plan.HasPackageChanges)
             {
-                await SyncAsync();
-                return;
+                var msg = plan.RevisionAhead
+                    ? $"Manifest belum di-sync (profil r{plan.SyncedRevision}, manifest r{plan.ManifestRevision}). Server menolak versi mod yang beda."
+                    : $"Profil {profile.Name} belum sama dengan manifest r{plan.ManifestRevision}. Server menolak versi mod yang beda.";
+                var details = plan.Actions.Count > 0 ? string.Join("\n", plan.Actions.Select(a => "• " + a.Describe())) : null;
+                var choice = await Dialogs.ChoiceAsync("Belum sinkron", msg, details, "Sync dulu", "Tetap main", "Batal");
+                if (choice == 0)
+                {
+                    await SyncAsync();
+                    return;
+                }
+                if (choice != 1) return;
             }
         }
         string? problem = null;

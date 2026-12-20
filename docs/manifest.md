@@ -16,7 +16,7 @@ It never talks to the Raznar server and holds no server credentials. Plugin zips
   "name": "Surability",
   "revision": 1,
   "updatedAt": "2026-12-19T14:30:00+07:00",
-  "notes": "one line shown in the app as 'what changed'",
+  "notes": "one line shown in the app as 'what changed' (header + the 'Manifest rN tersedia' banner)",
   "game": { "steamAppId": 892970, "valheimVersion": "1.0.32" },
   "bepinex": { "package": "denikson-BepInExPack_Valheim", "version": "5.4.2360" },
   "mods": [ { "package": "treextr-PathOfValheiman", "version": "7.5.7", "required": true } ],
@@ -29,6 +29,8 @@ It never talks to the Raznar server and holds no server credentials. Plugin zips
   "server": { "label": "Surability", "address": "game-gnl-jh3.raznar.net:27047" }
 }
 ```
+
+Since v0.1.2 the app shows `notes` in the update banner and computes the change list itself (packages added/updated, own plugins whose version or file changed, forced configs, mods dropped from the manifest) by comparing the manifest with the friend's profile. There is no separate "changes" field: keep `notes` to one short human line, e.g. `r3: SeneaL PoV Bridge 6.5.1 -> 6.8.0`.
 
 | Field | Meaning |
 |---|---|

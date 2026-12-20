@@ -15,6 +15,7 @@ public partial class MainWindow : Window, IDialogService
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
+        Closed += (_, _) => (DataContext as MainViewModel)?.Shutdown();
     }
 
     private static IReadOnlyList<string> DroppedPaths(DragEventArgs e) =>
@@ -35,6 +36,9 @@ public partial class MainWindow : Window, IDialogService
 
     public Task<bool> ConfirmAsync(string title, string message, string? details, string okText, string cancelText = "Batal", bool danger = false) =>
         Dialogs.ConfirmAsync(this, title, message, details, okText, cancelText, danger);
+
+    public Task<int> ChoiceAsync(string title, string message, string? details, params string[] buttons) =>
+        Dialogs.ChoiceAsync(this, title, message, details, buttons);
 
     public Task InfoAsync(string title, string message, string? details = null) =>
         Dialogs.ConfirmAsync(this, title, message, details, "OK", null, false);

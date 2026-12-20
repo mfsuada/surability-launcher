@@ -21,7 +21,14 @@
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <TextBlock Text="Profil" VerticalAlignment="Center" Opacity="0.7" />
           <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="150" />
-          <Button Content="Cek update" Command="{Binding RefreshCommand}" />
+          <Button Command="{Binding RefreshCommand}" ToolTip.Tip="Cek manifest, Thunderstore dan versi launcher sekarang (tanpa cache)">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="Cek update" VerticalAlignment="Center" />
+              <Border Classes="badge" Background="#D9822B" IsVisible="{Binding HasUpdateCount}">
+                <TextBlock Text="{Binding UpdateCount}" />
+              </Border>
+            </StackPanel>
+          </Button>
           <Button Command="{Binding SyncCommand}" ToolTip.Tip="Samakan profil dengan manifest server (preview dulu)">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="Sync" VerticalAlignment="Center" />
@@ -38,19 +45,81 @@
       </Grid>
     </Border>
 
-    <Border DockPanel.Dock="Top" Background="#1D3A5F" Padding="16,6" IsVisible="{Binding HasNewAppVersion}">
-      <StackPanel Orientation="Horizontal" Spacing="10">
-        <TextBlock Text="{Binding NewAppVersionText}" VerticalAlignment="Center" />
-        <Button Content="Buka halaman unduhan" Command="{Binding OpenNewVersionCommand}" />
-      </StackPanel>
-    </Border>
+    <StackPanel DockPanel.Dock="Top">
+      <Border Background="#5A2A12" Padding="16,6" IsVisible="{Binding HasProfileWarning}">
+        <TextBlock Text="{Binding ProfileWarning}" TextWrapping="Wrap" />
+      </Border>
+
+      <Border Background="#1D3A5F" Padding="16,6" IsVisible="{Binding HasNewAppVersion}">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Text="{Binding NewAppVersionText}" VerticalAlignment="Center" FontWeight="SemiBold" />
+          <Button Classes="accent" Content="Unduh" Command="{Binding DownloadNewVersionCommand}"
+                  ToolTip.Tip="Unduh exe baru di browser, lalu ganti file lama (tutup launcher dulu)" />
+          <Button Content="Lihat rilis" Command="{Binding OpenNewVersionCommand}" />
+        </StackPanel>
+      </Border>
+
+      <Border Background="#3B2A10" BorderBrush="#D9822B" BorderThickness="0,0,0,2" Padding="16,10" IsVisible="{Binding HasManifestBanner}">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="3">
+            <TextBlock Text="{Binding ManifestBannerTitle}" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding ManifestBannerNotes}" TextWrapping="Wrap" IsVisible="{Binding HasManifestBannerNotes}" />
+            <ItemsControl ItemsSource="{Binding ManifestChangeLines}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Text="{Binding}" Classes="mono" Opacity="0.9" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+          <Button Grid.Column="1" Classes="accent" Command="{Binding SyncCommand}" VerticalAlignment="Center" Padding="18,6"
+                  ToolTip.Tip="Samakan profil dengan manifest (preview dulu)">
+            <TextBlock Text="Sync" FontWeight="SemiBold" />
+          </Button>
+        </Grid>
+      </Border>
+
+      <Border Background="#16202E" BorderBrush="#232A3A" BorderThickness="0,0,0,1" Padding="16,4" IsVisible="{Binding HasThunderstoreUpdates}">
+        <Expander IsExpanded="True" HorizontalAlignment="Stretch">
+          <Expander.Header>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="{Binding ThunderstoreHeader}" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding ThunderstoreHint}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Expander.Header>
+          <ScrollViewer MaxHeight="190">
+            <ItemsControl ItemsSource="{Binding ThunderstoreUpdates}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ThunderstoreUpdateItem">
+                  <Border Classes="card">
+                    <Grid ColumnDefinitions="*,Auto,Auto">
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Note}" Classes="muted" />
+                        <TextBlock Text="{Binding Description}" Classes="muted" IsVisible="{Binding HasDescription}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <Button Grid.Column="1" Content="Thunderstore" Command="{Binding OpenPageCommand}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                      <Button Grid.Column="2" Content="Update" Command="{Binding UpdateCommand}" IsVisible="{Binding CanUpdate}"
+                              Margin="8,0,0,0" VerticalAlignment="Center" ToolTip.Tip="Update mod ini saja (dengan konfirmasi)" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Expander>
+      </Border>
+    </StackPanel>
 
     <Border DockPanel.Dock="Bottom" Background="#161B26" Padding="16,6" BorderBrush="#232A3A" BorderThickness="0,1,0,0">
-      <Grid ColumnDefinitions="*,260">
-        <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusText}" />
-        <ProgressBar Grid.Column="1" IsVisible="{Binding IsBusy}" Minimum="0" Maximum="1"
+      <DockPanel>
+        <ProgressBar DockPanel.Dock="Right" Width="260" IsVisible="{Binding IsBusy}" Minimum="0" Maximum="1"
                      Value="{Binding ProgressValue}" IsIndeterminate="{Binding ProgressIndeterminate}" />
-      </Grid>
+        <!-- Fixed width: the text changes after layout and an auto-sized column kept its first (short) width. -->
+        <TextBlock DockPanel.Dock="Right" Width="480" Text="{Binding UpdateCheckStatus}" Classes="muted" VerticalAlignment="Center"
+                   Margin="12,0" TextAlignment="Right" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding UpdateCheckStatusFull}" />
+        <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusText}" />
+      </DockPanel>
     </Border>
 
     <TabControl TabStripPlacement="Left" SelectedIndex="{Binding SelectedTab}" Padding="18,8,18,8">

@@ -77,6 +77,12 @@ public sealed class LauncherService
         var old = state.Find(pkg.Id);
         if (old != null) PackageInstaller.Uninstall(profile, old);
         var entry = PackageInstaller.InstallThunderstoreZip(profile, zip, pkg, ModSource.Thunderstore);
+        if (old != null)
+        {
+            // An update keeps the user's choices.
+            entry.Publish = old.Publish;
+            if (!old.Enabled) ModToggler.SetEnabled(profile, entry, false);
+        }
         state.Upsert(entry);
         // Dependencies not yet in the profile, at their latest version.
         foreach (var depText in entry.Dependencies)
@@ -164,15 +170,24 @@ public sealed class LauncherService
         return null;
     }
 
-    /// <summary>Creates "Main &lt;profile&gt;.lnk" on the desktop → <c>SurabilityLauncher.exe --play &lt;profile&gt;</c>.</summary>
-    public string CreateDesktopShortcut(string profileName, string exePath)
+    /// <summary>
+    /// Creates "Main &lt;profile&gt;.lnk" on the desktop → <c>SurabilityLauncher.exe --profile "&lt;profile&gt;"</c>: it opens the
+    /// launcher window with that profile and checks for updates; the game starts only from the Main button.
+    /// </summary>
+    public string CreateDesktopShortcut(string profileName, string exePath, string? folder = null)
     {
-        var lnk = Path.Combine(Platform.DesktopDir, $"Main {profileName}.lnk");
-        Platform.CreateShortcut(lnk, exePath, $"--play \"{profileName}\"", Path.GetDirectoryName(exePath) ?? "", exePath,
-            $"Sync lalu main Valheim profil {profileName}");
+        var lnk = Path.Combine(folder ?? Platform.DesktopDir, ShortcutFileName(profileName));
+        Platform.CreateShortcut(lnk, exePath, ShortcutArguments(profileName), Path.GetDirectoryName(exePath) ?? "", exePath,
+            ShortcutDescription(profileName));
         AppLog.Info($"Created shortcut {lnk}");
         return lnk;
     }
+
+    public static string ShortcutFileName(string profileName) => $"Main {profileName}.lnk";
+
+    public static string ShortcutArguments(string profileName) => $"--profile \"{profileName}\"";
+
+    public static string ShortcutDescription(string profileName) => $"Buka Surability Launcher (profil {profileName}) dan cek update";
 
     public string Diagnostics(Profile profile, SyncManifest? manifest)
     {

@@ -62,6 +62,44 @@ public static class Dialogs
         return result;
     }
 
+    /// <summary>The first button is the accent one, the last one is the cancel button (Esc).</summary>
+    public static async Task<int> ChoiceAsync(Window owner, string title, string message, string? details, IReadOnlyList<string> buttons)
+    {
+        var win = Shell(title, details == null ? 520 : 760);
+        var result = -1;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
+        for (var i = 0; i < buttons.Count; i++)
+        {
+            var index = i;
+            var b = new Button { Content = buttons[i], MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center, IsCancel = i == buttons.Count - 1 };
+            if (i == 0) b.Classes.Add("accent");
+            b.Click += (_, _) => { result = index; win.Close(); };
+            row.Children.Add(b);
+        }
+        var panel = new DockPanel { Margin = new Thickness(18) };
+        DockPanel.SetDock(row, Dock.Bottom);
+        panel.Children.Add(row);
+        var msg = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, FontSize = 14 };
+        DockPanel.SetDock(msg, Dock.Top);
+        panel.Children.Add(msg);
+        if (details != null)
+        {
+            var text = new SelectableTextBlock { Text = details, TextWrapping = TextWrapping.Wrap };
+            text.Classes.Add("mono");
+            panel.Children.Add(new Border
+            {
+                Margin = new Thickness(0, 10, 0, 0),
+                Background = new SolidColorBrush(Color.Parse("#11151F")),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(10),
+                Child = new ScrollViewer { Content = text, MaxHeight = 360 },
+            });
+        }
+        win.Content = panel;
+        await win.ShowDialog(owner);
+        return result;
+    }
+
     public static async Task<string?> PromptAsync(Window owner, string title, string message, string initial, bool secret)
     {
         var win = Shell(title, 520);

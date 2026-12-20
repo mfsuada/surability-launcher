@@ -21,8 +21,16 @@ public sealed class ManifestClient
             var sep = url.Contains('?') ? '&' : '?';
             var json = await Http.Client.GetStringAsync($"{url}{sep}t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}", cts.Token).ConfigureAwait(false);
             var manifest = SyncManifest.Parse(json);
-            Directory.CreateDirectory(_paths.CacheDir);
-            FileUtil.WriteAllTextAtomic(_paths.ManifestCacheFile, json);
+            try
+            {
+                Directory.CreateDirectory(_paths.CacheDir);
+                FileUtil.WriteAllTextAtomic(_paths.ManifestCacheFile, json);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Another launcher instance writing the same cache must not turn a good fetch into a failure.
+                AppLog.Warn($"Manifest cache not written: {ex.Message}");
+            }
             return new ManifestFetchResult(manifest, false, null);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException or InvalidDataException or System.Text.Json.JsonException)

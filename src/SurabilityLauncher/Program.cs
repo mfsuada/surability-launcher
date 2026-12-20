@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using SurabilityLauncher.Cli;
+using SurabilityLauncher.Core.Cli;
 
 namespace SurabilityLauncher;
 
