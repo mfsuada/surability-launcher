@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "name": "Surability",
-  "revision": 1,
-  "updatedAt": "2026-12-19T14:35:58+07:00",
-  "notes": "r1: paket teman awal — 18 mod server + SeneaL PoV Bridge + PovEpicRings + PovLevelStars + config PoV",
+  "revision": 2,
+  "updatedAt": "2026-12-20T11:30:00+07:00",
+  "notes": "r2: Path of Valheiman 7.5.7 -> 7.6.3 (sama dengan server, wajib update)",
   "game": {
     "steamAppId": 892970,
     "valheimVersion": "1.0.32"
@@ -80,7 +80,7 @@
     },
     {
       "package": "treextr-PathOfValheiman",
-      "version": "7.5.7",
+      "version": "7.6.3",
       "required": true
     },
     {
