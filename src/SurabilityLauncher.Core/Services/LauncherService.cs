@@ -69,14 +69,18 @@ public sealed class LauncherService
         return entries;
     }
 
-    public async Task<ModEntry> InstallFromThunderstoreAsync(Profile profile, PackageRef pkg, IProgress<(long, long?)>? progress, CancellationToken ct)
+    /// <param name="source">Null: keeps <see cref="ModSource.Manifest"/> when updating a manifest mod (admin), else Thunderstore.</param>
+    /// <param name="dependencyVersion">Version for a missing dependency; default = its latest on Thunderstore (tests pass a fixed one).</param>
+    public async Task<ModEntry> InstallFromThunderstoreAsync(Profile profile, PackageRef pkg, IProgress<(long, long?)>? progress, CancellationToken ct,
+        ModSource? source = null, Func<PackageRef, string?>? dependencyVersion = null)
     {
         profile.EnsureCreated();
         var state = profile.LoadState();
         var zip = await Thunderstore.GetPackageZipAsync(pkg, progress, ct).ConfigureAwait(false);
         var old = state.Find(pkg.Id);
+        var src = source ?? (old?.Source == ModSource.Manifest ? ModSource.Manifest : ModSource.Thunderstore);
         if (old != null) PackageInstaller.Uninstall(profile, old);
-        var entry = PackageInstaller.InstallThunderstoreZip(profile, zip, pkg, ModSource.Thunderstore);
+        var entry = PackageInstaller.InstallThunderstoreZip(profile, zip, pkg, src);
         if (old != null)
         {
             // An update keeps the user's choices.
@@ -89,10 +93,12 @@ public sealed class LauncherService
         {
             if (!PackageRef.TryParse(depText, out var dep) || dep.Name.StartsWith("BepInExPack", StringComparison.OrdinalIgnoreCase)) continue;
             if (state.Find(dep.Id) != null) continue;
-            var ver = await Thunderstore.GetLatestVersionAsync(dep.Author, dep.Name, ct).ConfigureAwait(false) ?? dep.Version;
+            var ver = dependencyVersion != null
+                ? dependencyVersion(dep)
+                : await Thunderstore.GetLatestVersionAsync(dep.Author, dep.Name, ct).ConfigureAwait(false) ?? dep.Version;
             if (ver == null) continue;
             profile.SaveState(state);
-            await InstallFromThunderstoreAsync(profile, dep with { Version = ver }, null, ct).ConfigureAwait(false);
+            await InstallFromThunderstoreAsync(profile, dep with { Version = ver }, null, ct, src, dependencyVersion).ConfigureAwait(false);
             state = profile.LoadState();
         }
         profile.SaveState(state);

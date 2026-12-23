@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
+using SurabilityLauncher.Core.Profiles;
 using SurabilityLauncher.Core.Updates;
 
 namespace SurabilityLauncher.ViewModels;
@@ -14,12 +15,18 @@ public sealed partial class ThunderstoreUpdateItem
         Id = update.Id;
         Current = update.CurrentVersion;
         Latest = update.LatestVersion;
+        InManifest = update.InManifest;
         CanUpdate = update.CanUpdate;
         PackageUrl = update.PackageUrl;
         Title = $"{update.Id} {update.CurrentVersion} → {update.LatestVersion}";
+        var localAhead = update.ManifestVersion != null && SemVer.Compare(update.CurrentVersion, update.ManifestVersion) > 0;
         Note = update.InManifest
             ? admin
-                ? "Di manifest (versi server). Update server dulu, lalu publish manifest baru."
+                ? update.CanUpdate
+                    ? localAhead
+                        ? $"Di manifest: versi lokal {update.CurrentVersion}, manifest {update.ManifestVersion} — belum dipublish."
+                        : "Di manifest. Update di profil admin, samakan server, lalu publish manifest baru."
+                    : "Di manifest (versi server). Update server dulu, lalu publish manifest baru."
                 : "Versi baru ada di Thunderstore, menunggu admin update server."
             : "Di luar manifest: boleh di-update manual.";
         Description = update.Description;
@@ -28,6 +35,7 @@ public sealed partial class ThunderstoreUpdateItem
     public string Id { get; }
     public string Current { get; }
     public string Latest { get; }
+    public bool InManifest { get; }
     public bool CanUpdate { get; }
     public string PackageUrl { get; }
     public string Title { get; }

@@ -34,14 +34,15 @@ public partial class MainWindow : Window, IDialogService
         await vm.InstallFilesAsync(files);
     }
 
-    public Task<bool> ConfirmAsync(string title, string message, string? details, string okText, string cancelText = "Batal", bool danger = false) =>
-        Dialogs.ConfirmAsync(this, title, message, details, okText, cancelText, danger);
+    public Task<bool> ConfirmAsync(string title, string message, string? details, string okText, string cancelText = "Batal", bool danger = false,
+        bool cancelIsDefault = false) =>
+        Dialogs.ConfirmAsync(this, title, message, details, okText, cancelText, danger, cancelIsDefault);
 
     public Task<int> ChoiceAsync(string title, string message, string? details, params string[] buttons) =>
         Dialogs.ChoiceAsync(this, title, message, details, buttons);
 
     public Task InfoAsync(string title, string message, string? details = null) =>
-        Dialogs.ConfirmAsync(this, title, message, details, "OK", null, false);
+        Dialogs.ConfirmAsync(this, title, message, details, "OK", null, false, false);
 
     public Task<string?> PromptAsync(string title, string message, string initial = "", bool secret = false) =>
         Dialogs.PromptAsync(this, title, message, initial, secret);

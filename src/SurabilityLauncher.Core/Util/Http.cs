@@ -24,13 +24,16 @@ public static class Http
     }
 
     /// <summary>Downloads to <paramref name="dest"/> via a temp file, reporting (received, total) bytes.</summary>
-    public static async Task DownloadFileAsync(string url, string dest, IProgress<(long Received, long? Total)>? progress, CancellationToken ct)
+    public static Task DownloadFileAsync(string url, string dest, IProgress<(long Received, long? Total)>? progress, CancellationToken ct) =>
+        DownloadFileAsync(Client, url, dest, progress, ct);
+
+    public static async Task DownloadFileAsync(HttpClient client, string url, string dest, IProgress<(long Received, long? Total)>? progress, CancellationToken ct)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
         var tmp = dest + ".part";
         try
         {
-            using (var resp = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+            using (var resp = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
             {
                 if (!resp.IsSuccessStatusCode)
                     throw new HttpRequestException($"Download gagal ({(int)resp.StatusCode}) untuk {url}", null, resp.StatusCode);

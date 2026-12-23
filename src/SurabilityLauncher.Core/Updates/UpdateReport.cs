@@ -41,11 +41,17 @@ public sealed record ThunderstoreUpdate(
     string? Description,
     string PackageUrl)
 {
+    /// <summary>Version the live manifest pins (null for mods outside it).</summary>
+    public string? ManifestVersion { get; init; }
+
+    /// <summary>Admin mode with a known manifest: manifest mods may be updated in the admin's own profile, then published.</summary>
+    public bool AdminUpdatable { get; init; }
+
     /// <summary>
-    /// Manifest mods stay on the manifest (= server) version, an admin bumps them by updating the server and publishing
-    /// a new manifest. Only mods outside the manifest may be updated by hand, one at a time.
+    /// Friends: manifest mods stay on the manifest (= server) version; only mods outside the manifest may be updated by hand.
+    /// Admin: manifest mods too, into the admin profile only — friends get them after the next publish. Never BepInExPack.
     /// </summary>
-    public bool CanUpdate => !InManifest && !Id.Contains("BepInExPack", StringComparison.OrdinalIgnoreCase);
+    public bool CanUpdate => (!InManifest || AdminUpdatable) && !Id.Contains("BepInExPack", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>Cached Thunderstore lookup. <see cref="Version"/> null = package not on Thunderstore.</summary>
@@ -72,19 +78,23 @@ public sealed class UpdateReport
     /// <summary>Number of things worth a badge (a pending manifest counts once, plugin changes included).</summary>
     public int Count => (Manifest?.NeedsAttention == true ? 1 : 0) + Thunderstore.Count + (Launcher != null ? 1 : 0);
 
-    /// <summary>Compares the manifest with the profile (reuses <see cref="SyncPlanner"/>).</summary>
-    public static ManifestUpdateInfo ComposeManifest(SyncManifest manifest, ModsState state, Profile profile, bool fromCache = false)
+    /// <summary>
+    /// Compares the manifest with the profile (reuses <see cref="SyncPlanner"/>). For an admin, mods updated locally ahead
+    /// of the manifest are pending publish, not "behind": they don't count here (see <see cref="SyncPlan.IsAheadOfManifest"/>).
+    /// </summary>
+    public static ManifestUpdateInfo ComposeManifest(SyncManifest manifest, ModsState state, Profile profile, bool fromCache = false, bool admin = false)
     {
         var plan = SyncPlanner.Plan(manifest, state, profile);
+        var actions = plan.Actions.Where(a => !admin || !SyncPlan.IsAheadOfManifest(a)).ToList();
         var info = new ManifestUpdateInfo
         {
             RemoteRevision = manifest.Revision,
             ProfileRevision = state.SyncedRevision,
             Notes = string.IsNullOrWhiteSpace(manifest.Notes) ? null : manifest.Notes.Trim(),
             FromCache = fromCache,
-            HasPackageChanges = plan.HasPackageChanges,
+            HasPackageChanges = actions.Any(SyncPlan.IsPackageChange),
         };
-        foreach (var a in plan.Actions)
+        foreach (var a in actions)
         {
             switch (a.Kind)
             {
@@ -107,12 +117,14 @@ public sealed class UpdateReport
     }
 
     /// <summary>
-    /// Thunderstore packages in the profile with a newer online version. Manifest mods compare against the manifest pin
-    /// (that's what the server runs), everything else against the installed version. Items installed by Sync count as
-    /// manifest-managed even when only a dependency. Without a manifest (offline, first run) nothing is updatable,
-    /// because there is no way to tell which mods the server pins.
+    /// Thunderstore packages in the profile with a newer online version. For friends, manifest mods compare against the
+    /// manifest pin (that's what the server runs); for an admin against the installed version, since the admin profile is
+    /// what the next publish is built from. Everything else compares against the installed version. Items installed by
+    /// Sync count as manifest-managed even when only a dependency. Without a manifest (offline, first run) nothing is
+    /// updatable, because there is no way to tell which mods the server pins.
     /// </summary>
-    public static List<ThunderstoreUpdate> CompareThunderstore(ModsState state, SyncManifest? manifest, IReadOnlyDictionary<string, TsLatest> latest)
+    public static List<ThunderstoreUpdate> CompareThunderstore(ModsState state, SyncManifest? manifest, IReadOnlyDictionary<string, TsLatest> latest,
+        bool admin = false)
     {
         var pins = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (manifest != null)
@@ -127,10 +139,14 @@ public sealed class UpdateReport
             // Dependencies Sync pulled in for manifest mods are managed by the manifest too.
             var pinnedInManifest = pins.TryGetValue(e.Id, out var pinned);
             var inManifest = manifest == null || pinnedInManifest || e.Source == ModSource.Manifest;
-            var current = pinnedInManifest ? pinned : e.Version;
+            var current = pinnedInManifest && !admin ? pinned : e.Version;
             if (!LooseVersion.IsNewer(online.Version, current)) continue;
             result.Add(new ThunderstoreUpdate(e.Id, current!, online.Version, inManifest, FirstLine(online.Description),
-                online.PackageUrl ?? PackagePageUrl(e.Id)));
+                online.PackageUrl ?? PackagePageUrl(e.Id))
+            {
+                ManifestVersion = pinnedInManifest ? pinned : null,
+                AdminUpdatable = admin && manifest != null,
+            });
         }
         return result.OrderBy(u => u.InManifest ? 0 : 1).ThenBy(u => u.Id, StringComparer.OrdinalIgnoreCase).ToList();
     }

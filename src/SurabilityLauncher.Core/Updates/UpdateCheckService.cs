@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using SurabilityLauncher.Core.Manifest;
 using SurabilityLauncher.Core.Profiles;
+using SurabilityLauncher.Core.Thunderstore;
 using SurabilityLauncher.Core.Util;
 
 namespace SurabilityLauncher.Core.Updates;
@@ -21,13 +22,18 @@ public sealed class UpdateCheckService
     public static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(30);
     public static readonly TimeSpan IndexMaxAge = TimeSpan.FromDays(1);
     public const string ExeAssetName = "SurabilityLauncher-win-x64.exe";
-    private const int Parallel = 4;
+    /// <summary>Per-package API calls in flight at once (Thunderstore answers 429 to bursts).</summary>
+    public const int Parallel = 2;
+    /// <summary>Retries of one package after a 429/503, each waiting Retry-After (or 2 s, 4 s, 8 s).</summary>
+    public const int MaxRetries = 3;
+    public static readonly TimeSpan MaxRetryWait = TimeSpan.FromSeconds(30);
 
     private readonly HttpClient _http;
     private readonly DataPaths _paths;
     private readonly string _currentVersion;
     private readonly Func<DateTimeOffset> _now;
     private readonly SemaphoreSlim _cacheGate = new(1, 1);
+    private DateTimeOffset _indexFailedAt = DateTimeOffset.MinValue;
 
     public UpdateCheckService(HttpClient http, DataPaths paths, string currentVersion, Func<DateTimeOffset>? clock = null)
     {
@@ -40,7 +46,10 @@ public sealed class UpdateCheckService
     public string CacheFile => Path.Combine(_paths.CacheDir, "update-check.json");
 
     public string ThunderstoreApiBase { get; init; } = "https://thunderstore.io/api/experimental/package/";
+    public string ThunderstoreIndexUrl { get; init; } = ThunderstoreClient.IndexUrl;
     public string ReleaseApiUrl { get; init; } = AppInfo.LatestReleaseApiUrl;
+    /// <summary>Backoff wait; replaced in tests.</summary>
+    public Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
 
     public async Task<UpdateReport> CheckAsync(UpdateCheckRequest req, CancellationToken ct)
     {
@@ -103,42 +112,56 @@ public sealed class UpdateCheckService
             ProfileName = req.Profile.Name,
             CheckedAt = fetched ? _now() : cache.LauncherCheckedAt,
             IsAdmin = req.IsAdmin,
-            Manifest = manifest == null ? null : UpdateReport.ComposeManifest(manifest, state, req.Profile, req.Manifest!.FromCache),
+            Manifest = manifest == null ? null : UpdateReport.ComposeManifest(manifest, state, req.Profile, req.Manifest!.FromCache, req.IsAdmin),
             Launcher = cache.Launcher != null && cache.LauncherTag != null && ReleaseChecker.IsNewer(cache.LauncherTag, _currentVersion) ? cache.Launcher : null,
             FromCache = !fetched,
         };
-        report.Thunderstore.AddRange(UpdateReport.CompareThunderstore(state, manifest, cache.Thunderstore));
+        report.Thunderstore.AddRange(UpdateReport.CompareThunderstore(state, manifest, cache.Thunderstore, req.IsAdmin));
         report.Errors.AddRange(errors);
         return report;
     }
 
     // ---- Thunderstore -------------------------------------------------------------------------------------------
 
-    /// <summary>Uses the community index when it is fresh (same file "Cari mod" downloads), the per-package API otherwise.</summary>
+    /// <summary>
+    /// The community index (same file "Cari mod" uses) when it is younger than <see cref="IndexMaxAge"/>, otherwise it is
+    /// downloaded once. Only packages missing from it hit the per-package API: at most <see cref="Parallel"/> at a time,
+    /// backing off on 429/503 as Retry-After says. A 429/503 that outlasts the retries stops the remaining lookups for this check.
+    /// </summary>
     private async Task<(Dictionary<string, TsLatest> Found, string? Error)> LookupThunderstoreAsync(IReadOnlyList<string> ids, CancellationToken ct)
     {
         var found = new Dictionary<string, TsLatest>(StringComparer.OrdinalIgnoreCase);
         var fromIndex = await TryReadIndexAsync(ids, ct).ConfigureAwait(false);
+        if (fromIndex == null && await TryDownloadIndexAsync(ct).ConfigureAwait(false))
+            fromIndex = await TryReadIndexAsync(ids, ct).ConfigureAwait(false);
         if (fromIndex != null)
             foreach (var (id, v) in fromIndex) found[id] = v;
 
         var rest = ids.Where(id => !found.ContainsKey(id)).ToList();
+        AppLog.Info($"Thunderstore check: {found.Count} from index{(fromIndex == null ? " (unavailable)" : "")}, {rest.Count} via API");
         if (rest.Count == 0) return (found, null);
 
         var gate = new SemaphoreSlim(Parallel);
         var failures = 0;
+        var throttled = 0; // 1 once a 429/503 survived the retries: don't keep hammering (or hold "Cek update" for minutes)
         string? lastError = null;
         var tasks = rest.Select(async id =>
         {
             await gate.WaitAsync(ct).ConfigureAwait(false);
             try
             {
-                var v = await FetchPackageAsync(id, ct).ConfigureAwait(false);
+                if (Volatile.Read(ref throttled) == 1)
+                {
+                    Interlocked.Increment(ref failures);
+                    return;
+                }
+                var v = await FetchPackageWithRetryAsync(id, ct).ConfigureAwait(false);
                 lock (found) found[id] = v;
             }
             catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
             {
                 Interlocked.Increment(ref failures);
+                if (ex is RetryLaterException) Volatile.Write(ref throttled, 1);
                 lastError = ex is TaskCanceledException ? "waktu habis" : ex.Message;
             }
             finally
@@ -151,6 +174,75 @@ public sealed class UpdateCheckService
         return (found, failures == 0 ? null : failures == rest.Count ? lastError : $"{failures} paket gagal dicek ({lastError})");
     }
 
+    private async Task<TsLatest> FetchPackageWithRetryAsync(string id, CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await FetchPackageAsync(id, ct).ConfigureAwait(false);
+            }
+            catch (RetryLaterException ex) when (attempt < MaxRetries)
+            {
+                var wait = ex.RetryAfter ?? TimeSpan.FromSeconds(2 << attempt);
+                if (wait > MaxRetryWait) wait = MaxRetryWait;
+                AppLog.Info($"Thunderstore {id}: HTTP {(int)ex.StatusCode!}, retry in {wait.TotalSeconds:0.#} s");
+                await Delay(wait, ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>429/503 from Thunderstore, with the server's Retry-After when it sent one.</summary>
+    private sealed class RetryLaterException(HttpStatusCode code, TimeSpan? retryAfter)
+        : HttpRequestException($"HTTP {(int)code}", null, code)
+    {
+        public TimeSpan? RetryAfter { get; } = retryAfter;
+    }
+
+    private static TimeSpan? RetryAfter(HttpResponseMessage resp)
+    {
+        var h = resp.Headers.RetryAfter;
+        if (h?.Delta is { } d) return d < TimeSpan.Zero ? TimeSpan.Zero : d;
+        if (h?.Date is { } date)
+        {
+            var d2 = date - DateTimeOffset.UtcNow;
+            return d2 < TimeSpan.Zero ? TimeSpan.Zero : d2;
+        }
+        return null;
+    }
+
+    /// <summary>Downloads the community index into the cache (shared with "Cari mod"). False when it failed.</summary>
+    private async Task<bool> TryDownloadIndexAsync(CancellationToken ct)
+    {
+        await ThunderstoreClient.IndexGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (IsIndexFresh()) return true; // "Cari mod" refreshed it while we waited
+            if (_now() - _indexFailedAt < CacheTtl) return false; // failed recently: don't retry a ~180 MB download every check
+            AppLog.Info("Thunderstore index is stale or missing, downloading it once for the update check");
+            await Http.DownloadFileAsync(_http, ThunderstoreIndexUrl, _paths.ThunderstoreIndexFile, null, ct).ConfigureAwait(false);
+            // Stamp it with our clock so the freshness check agrees with it (tests run on a fake clock).
+            File.SetLastWriteTimeUtc(_paths.ThunderstoreIndexFile, _now().UtcDateTime);
+            return true;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn($"Thunderstore index download failed, using the per-package API: {ex.Message}");
+            _indexFailedAt = _now();
+            return false;
+        }
+        finally
+        {
+            ThunderstoreClient.IndexGate.Release();
+        }
+    }
+
+    private bool IsIndexFresh()
+    {
+        var file = _paths.ThunderstoreIndexFile;
+        return File.Exists(file) && _now() - new DateTimeOffset(File.GetLastWriteTimeUtc(file), TimeSpan.Zero) <= IndexMaxAge;
+    }
+
     private async Task<TsLatest> FetchPackageAsync(string id, CancellationToken ct)
     {
         var r = PackageRef.Parse(id);
@@ -158,6 +250,8 @@ public sealed class UpdateCheckService
         cts.CancelAfter(TimeSpan.FromSeconds(15));
         using var resp = await _http.GetAsync($"{ThunderstoreApiBase}{r.Author}/{r.Name}/", cts.Token).ConfigureAwait(false);
         if (resp.StatusCode == HttpStatusCode.NotFound) return new TsLatest(null, null, null);
+        if (resp.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable)
+            throw new RetryLaterException(resp.StatusCode, RetryAfter(resp));
         if (!resp.IsSuccessStatusCode) throw new HttpRequestException($"HTTP {(int)resp.StatusCode}", null, resp.StatusCode);
         var json = await resp.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
         var node = JsonNode.Parse(JsonUtil.SanitizeControlChars(json));
@@ -185,7 +279,7 @@ public sealed class UpdateCheckService
     private async Task<Dictionary<string, TsLatest>?> TryReadIndexAsync(IReadOnlyList<string> ids, CancellationToken ct)
     {
         var file = _paths.ThunderstoreIndexFile;
-        if (!File.Exists(file) || _now() - new DateTimeOffset(File.GetLastWriteTimeUtc(file), TimeSpan.Zero) > IndexMaxAge) return null;
+        if (!IsIndexFresh()) return null;
         var wanted = new HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
         var result = new Dictionary<string, TsLatest>(StringComparer.OrdinalIgnoreCase);
         try

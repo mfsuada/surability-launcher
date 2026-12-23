@@ -191,7 +191,7 @@ public static class CliRunner
             foreach (var x in m.Removed) Console.WriteLine($"  - {x} (tidak lagi di manifest)");
         }
         foreach (var t in r.Thunderstore)
-            Console.WriteLine($"  Thunderstore: {t.Id} {t.CurrentVersion} → {t.LatestVersion} ({(t.InManifest ? "manifest" : "di luar manifest")})");
+            Console.WriteLine($"  Thunderstore: {t.Id} {t.CurrentVersion} → {t.LatestVersion} ({(t.InManifest ? "manifest" : "di luar manifest")}{(t.InManifest && t.CanUpdate ? ", admin bisa update" : "")})");
         if (r.Launcher != null) Console.WriteLine($"Launcher v{r.Launcher.Version} tersedia: {r.Launcher.PageUrl}");
         foreach (var e in r.Errors) Console.WriteLine($"Cek update gagal: {e}");
         return r.Errors.Count == 0 ? 0 : 1;

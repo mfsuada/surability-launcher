@@ -52,7 +52,29 @@ public sealed class SyncPlan
     public bool RevisionAhead => ManifestRevision > SyncedRevision;
 
     /// <summary>Actions that need a download or install (config-only overwrites don't count).</summary>
-    public bool HasPackageChanges => Actions.Any(a => a.Kind is not (SyncActionKind.OverwriteConfig or SyncActionKind.CreateConfig));
+    public bool HasPackageChanges => Actions.Any(IsPackageChange);
+
+    public static bool IsPackageChange(SyncAction a) => a.Kind is not (SyncActionKind.OverwriteConfig or SyncActionKind.CreateConfig);
+
+    /// <summary>
+    /// The installed version is newer than the manifest's: Sync would downgrade it. In an admin profile that's a local
+    /// update not published yet.
+    /// </summary>
+    public static bool IsAheadOfManifest(SyncAction a) =>
+        a.Kind is SyncActionKind.UpdateMod or SyncActionKind.UpdatePlugin && SemVer.Compare(a.FromVersion, a.ToVersion) > 0;
+
+    /// <summary>Whether the profile needs a Sync. For an admin, versions ahead of the manifest (unpublished updates) don't count.</summary>
+    public bool NeedsSync(bool admin) => RevisionAhead || Actions.Any(a => IsPackageChange(a) && !(admin && IsAheadOfManifest(a)));
+
+    /// <summary>The same plan without the downgrades of unpublished admin updates (used by the automatic Sync of <c>--play</c>).</summary>
+    public SyncPlan WithoutAheadOfManifest()
+    {
+        var p = new SyncPlan { ManifestRevision = ManifestRevision, SyncedRevision = SyncedRevision };
+        p.Actions.AddRange(Actions.Where(a => !IsAheadOfManifest(a)));
+        p.OffManifest.AddRange(OffManifest);
+        p.UpToDate.AddRange(UpToDate);
+        return p;
+    }
 }
 
 /// <summary>Compares a profile with the manifest and lists what Sync would do. Pure apart from reading the profile folder.</summary>

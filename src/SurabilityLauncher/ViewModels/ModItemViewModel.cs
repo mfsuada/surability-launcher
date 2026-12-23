@@ -2,6 +2,7 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SurabilityLauncher.Core;
+using SurabilityLauncher.Core.Admin;
 using SurabilityLauncher.Core.Manifest;
 using SurabilityLauncher.Core.Profiles;
 
@@ -32,6 +33,10 @@ public sealed partial class ModItemViewModel : ObservableObject
     public string? ManifestVersion { get; }
     public bool InManifest { get; }
     public bool ShowPublish { get; }
+    /// <summary>Admin: installed version differs from the live manifest and goes out with the next publish.</summary>
+    public PendingChange? PendingPublish { get; init; }
+    public bool HasPendingPublish => PendingPublish != null;
+    public string PendingPublishText => PendingPublish?.Describe() ?? "";
 
     public string Name => Entry?.Kind == ModKind.BepInEx ? "BepInExPack" : Entry?.Name is { Length: > 0 } n && Entry.Kind == ModKind.Package ? n : Id;
 
@@ -65,6 +70,7 @@ public sealed partial class ModItemViewModel : ObservableObject
         get
         {
             if (Entry == null) return "belum terpasang";
+            if (PendingPublish != null) return "belum dipublish";
             if (InManifest && ManifestVersion != null && SemVer.Compare(Entry.Version, ManifestVersion) != 0) return $"manifest {ManifestVersion}";
             if (!Entry.Enabled) return "nonaktif";
             if (!InManifest) return "di luar manifest";
@@ -79,6 +85,7 @@ public sealed partial class ModItemViewModel : ObservableObject
         "belum terpasang" => Brush.Parse("#B54708"),
         "nonaktif" => Brush.Parse("#475467"),
         "di luar manifest" => Brush.Parse("#6941C6"),
+        "belum dipublish" => Brush.Parse("#0E7090"),
         _ => Brush.Parse("#C4320A"),
     };
 

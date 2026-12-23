@@ -5,6 +5,14 @@
              x:DataType="vm:AdminViewModel">
   <DockPanel Margin="0,4,0,0">
     <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+      <Border Background="#0B3B4A" BorderBrush="#22CCEE" BorderThickness="0,0,0,2" Padding="12,8" CornerRadius="6" IsVisible="{Binding HasPending}">
+        <StackPanel Spacing="2">
+          <TextBlock Text="{Binding PendingTitle}" FontSize="15" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding PendingLines}" Classes="mono" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="Update server ke versi yang sama dulu, lalu klik Siapkan publish… → Ya, publish." />
+        </StackPanel>
+      </Border>
       <TextBlock Text="{Binding ProfileInfo}" TextWrapping="Wrap" />
       <StackPanel Orientation="Horizontal" Spacing="10">
         <Button Content="Siapkan publish…" Classes="accent" Command="{Binding PreparePublishCommand}" />

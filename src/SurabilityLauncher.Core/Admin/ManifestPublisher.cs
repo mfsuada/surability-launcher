@@ -94,7 +94,18 @@ public sealed class PublishPlan
     }
 }
 
-public sealed record PublishResult(string CommitSha, string ReleaseUrl, int Revision);
+public sealed record PublishResult(string CommitSha, string ReleaseUrl, int Revision, bool DryRun = false);
+
+/// <summary>A manifest item whose version in the admin profile differs from the live manifest: goes out with the next publish.</summary>
+/// <remarks><see cref="ManifestVersion"/> null = a dependency that a local update pulled in, new to the manifest.</remarks>
+public sealed record PendingChange(string Id, string LocalVersion, string? ManifestVersion)
+{
+    public bool IsNew => ManifestVersion == null;
+
+    public string Describe() => IsNew
+        ? $"dependensi baru {LocalVersion} — belum dipublish"
+        : $"versi lokal {LocalVersion}, manifest {ManifestVersion} — belum dipublish";
+}
 
 /// <summary>
 /// Admin mode: builds the manifest from the items flagged Publish in the admin's profile, diffs it with the live manifest
@@ -103,6 +114,51 @@ public sealed record PublishResult(string CommitSha, string ReleaseUrl, int Revi
 public static class ManifestPublisher
 {
     public static readonly DateTime ZipTimestamp = new(2020, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
+
+    /// <summary>Shown before every publish.</summary>
+    public const string ServerWarning = "Pastikan server sudah memakai versi yang sama; pemain dengan versi beda ditolak server.";
+    /// <summary>Second, stronger confirmation when the diff is empty (default button = Batal).</summary>
+    public const string EmptyDiffWarning = "Tidak ada perubahan isi — yakin publish revisi kosong?";
+
+    /// <summary>
+    /// What the next publish changes version-wise: manifest items (BepInExPack, mods, own plugins) installed in the admin
+    /// profile at a newer version than the live manifest and still flagged Publish, plus installed dependencies of those
+    /// mods that the manifest doesn't list yet (<see cref="BuildCandidate"/> publishes them through its dependency walk).
+    /// An admin who is behind the manifest is not "pending": publishing that would downgrade everyone, Sync fixes it.
+    /// </summary>
+    public static List<PendingChange> PendingVersionChanges(ModsState state, SyncManifest live)
+    {
+        var result = new List<PendingChange>();
+        void Check(ModEntry? e, string pinned)
+        {
+            if (e?.Version is not { Length: > 0 } local || !EffectivePublish(e, live) || SemVer.Compare(local, pinned) <= 0) return;
+            result.Add(new PendingChange(e.Id, local, pinned));
+        }
+        var bep = state.BepInEx;
+        if (bep != null && string.Equals(bep.Id, live.Bepinex.Package, StringComparison.OrdinalIgnoreCase)) Check(bep, live.Bepinex.Version);
+        foreach (var m in live.Mods) Check(state.Find(m.Package) is { Kind: ModKind.Package } e ? e : null, m.Version);
+        foreach (var p in live.Plugins) Check(state.Find(p.Name) is { Kind: ModKind.Plugin } e ? e : null, p.Version);
+
+        // New dependencies, same closure rules as BuildCandidate.
+        var listed = new HashSet<string>(live.Mods.Select(m => m.Package), StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var queue = new Queue<ModEntry>(state.Mods.Where(m => m.Kind == ModKind.Package && listed.Contains(m.Id) && EffectivePublish(m, live)));
+        while (queue.Count > 0)
+        {
+            var e = queue.Dequeue();
+            if (!seen.Add(e.Id) || AppInfo.IsAlwaysPrivate(e.Id)) continue;
+            if (!listed.Contains(e.Id) && e.Version is { Length: > 0 } v) result.Add(new PendingChange(e.Id, v, null));
+            foreach (var depText in e.Dependencies)
+                if (PackageRef.TryParse(depText, out var dep) && !dep.Name.StartsWith("BepInExPack", StringComparison.OrdinalIgnoreCase) &&
+                    state.Find(dep.Id) is { Kind: ModKind.Package } installed)
+                    queue.Enqueue(installed);
+        }
+        return result.OrderBy(c => c.Id, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>The confirmation steps the UI must show for a plan: always the server warning, plus the empty-diff one.</summary>
+    public static IReadOnlyList<string> ConfirmationWarnings(PublishPlan plan) =>
+        plan.Diff.IsEmpty ? new[] { ServerWarning, EmptyDiffWarning } : new[] { ServerWarning };
 
     public static bool InManifest(ModEntry e, SyncManifest live) =>
         e.Kind == ModKind.BepInEx ||
@@ -364,7 +420,7 @@ public static class ManifestPublisher
             var sha = await gh.GetFileShaAsync(path, AppInfo.RepoBranch, ct).ConfigureAwait(false);
             commit = await gh.PutFileAsync(path, content, plan.CommitMessage, sha, AppInfo.RepoBranch, ct).ConfigureAwait(false);
         }
-        AppLog.Info($"Published manifest r{plan.Candidate.Manifest.Revision}: commit {commit}, release {release.HtmlUrl}");
+        AppLog.Info($"{(gh is DryRunGitHubClient ? "[dry-run] would have published" : "Published")} manifest r{plan.Candidate.Manifest.Revision}: commit {commit}, release {release.HtmlUrl}");
         return new PublishResult(commit, release.HtmlUrl, plan.Candidate.Manifest.Revision);
     }
 

@@ -49,8 +49,17 @@ public sealed class AdminPublishService
         return ManifestPublisher.Plan(live, candidate);
     }
 
+    /// <summary><c>SURABILITY_PUBLISH_DRYRUN=1</c>: publish goes through <see cref="DryRunGitHubClient"/>, nothing reaches GitHub.</summary>
+    public static bool DryRun => DryRunGitHubClient.IsEnabled();
+
     public async Task<PublishResult> PublishAsync(PublishPlan plan, IProgress<string>? progress, CancellationToken ct)
     {
+        if (DryRun)
+        {
+            var fake = new DryRunGitHubClient();
+            var r = await ManifestPublisher.ExecuteAsync(plan, fake, progress, ct);
+            return r with { DryRun = true };
+        }
         var token = ReadToken() ?? throw new InvalidOperationException("Token GitHub belum diisi (Pengaturan → Mode admin).");
         using var gh = new GitHubClient(token);
         return await ManifestPublisher.ExecuteAsync(plan, gh, progress, ct);
