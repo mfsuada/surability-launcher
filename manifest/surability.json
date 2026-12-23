@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "name": "Surability",
-  "revision": 3,
-  "updatedAt": "2026-12-20T11:50:00+07:00",
-  "notes": "r3: SeneaL PoV Bridge 6.5.1 -> 6.8.0 (dukungan skill gem di socket item PoV 7.6.x)",
+  "revision": 4,
+  "updatedAt": "2026-12-23T21:17:15+07:00",
+  "notes": "r4: tanpa perubahan isi",
   "game": {
     "steamAppId": 892970,
     "valheimVersion": "1.0.32"
@@ -113,13 +113,13 @@
     {
       "name": "PovEpicRings",
       "version": "1.0.0",
-      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r1/Fajar-PovEpicRings-1.0.0.zip",
+      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r4/Fajar-PovEpicRings-1.0.0.zip",
       "sha256": "537a316dec0321ae91a8a3c817ff06d0136c9e0cb84ff261cf8c3862addc138d"
     },
     {
       "name": "PovLevelStars",
       "version": "1.0.0",
-      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r1/Fajar-PovLevelStars-1.0.0.zip",
+      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r4/Fajar-PovLevelStars-1.0.0.zip",
       "sha256": "bfac7f2fa14efcab70e5d2ac5f3077f1110181b440cbce714ae4cdad3fb77b82"
     }
   ],
@@ -128,7 +128,8 @@
       "file": "treextr.pathofvalheiman.cfg",
       "mode": "force",
       "url": "https://raw.githubusercontent.com/mfsuada/surability-launcher/main/manifest/config/treextr.pathofvalheiman.cfg",
-      "sha256": "d921328381f40b21ea45ef3658f146d59cdc443829ecd0b748b8c8581d49e091"
+      "sha256": "d921328381f40b21ea45ef3658f146d59cdc443829ecd0b748b8c8581d49e091",
+      "isForce": true
     }
   ],
   "server": {
