@@ -51,8 +51,11 @@ public sealed partial class PlayViewModel : ObservableObject
                 var plan = _svc.Plan(profile, m);
                 // Config-only differences (BepInEx rewrites cfgs on every run) don't trigger a Sync from the shortcut;
                 // forced configs are re-applied on a new revision or an explicit Sync.
-                if (plan.HasPackageChanges || plan.RevisionAhead)
+                // Admin: unpublished local updates (ahead of the manifest) are never silently downgraded here.
+                var admin = _svc.Settings.AdminMode;
+                if (plan.NeedsSync(admin))
                 {
+                    if (admin) plan = plan.WithoutAheadOfManifest();
                     Status = $"Sync {plan.Actions.Count} perubahan…";
                     var progress = new Progress<SyncProgress>(p =>
                     {

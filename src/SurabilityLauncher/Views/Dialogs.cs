@@ -20,7 +20,8 @@ public static class Dialogs
         Icon = null,
     };
 
-    public static async Task<bool> ConfirmAsync(Window owner, string title, string message, string? details, string okText, string? cancelText, bool danger)
+    public static async Task<bool> ConfirmAsync(Window owner, string title, string message, string? details, string okText, string? cancelText, bool danger,
+        bool cancelIsDefault)
     {
         var win = Shell(title, details == null ? 480 : 760);
         var result = false;
@@ -31,8 +32,14 @@ public static class Dialogs
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
         if (cancelText != null)
         {
-            var cancel = new Button { Content = cancelText, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
+            var cancel = new Button { Content = cancelText, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsCancel = true };
             cancel.Click += (_, _) => win.Close();
+            if (cancelIsDefault)
+            {
+                cancel.IsDefault = true;
+                cancel.Classes.Add("accent");
+                win.Opened += (_, _) => cancel.Focus();
+            }
             buttons.Children.Add(cancel);
         }
         buttons.Children.Add(ok);

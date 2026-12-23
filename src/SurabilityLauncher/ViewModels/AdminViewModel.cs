@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using SurabilityLauncher.Core;
 using SurabilityLauncher.Core.Admin;
 using SurabilityLauncher.Core.Manifest;
+using SurabilityLauncher.Services;
 
 namespace SurabilityLauncher.ViewModels;
 
@@ -46,6 +47,12 @@ public sealed partial class AdminViewModel : ObservableObject
     [ObservableProperty] private string _configFilter = "";
     [ObservableProperty] private string _lastResult = "";
     [ObservableProperty] private string _profileInfo = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasPending), nameof(PendingTitle), nameof(PendingLines))]
+    private IReadOnlyList<PendingChange> _pending = Array.Empty<PendingChange>();
+
+    public bool HasPending => Pending.Count > 0;
+    public string PendingTitle => $"Ada {Pending.Count} perubahan siap publish";
+    public string PendingLines => string.Join("\n", Pending.Select(p => $"~ {p.Id}: {p.Describe()}"));
 
     partial void OnConfigFilterChanged(string value) => Reload();
 
@@ -53,9 +60,14 @@ public sealed partial class AdminViewModel : ObservableObject
     {
         Configs.Clear();
         var profile = _main.CurrentProfile;
-        if (profile == null) return;
+        if (profile == null)
+        {
+            Pending = Array.Empty<PendingChange>();
+            return;
+        }
         var live = _main.Manifest ?? new SyncManifest();
         var state = profile.LoadState();
+        Pending = _main.Manifest == null ? Array.Empty<PendingChange>() : ManifestPublisher.PendingVersionChanges(state, live);
         ProfileInfo = $"Profil admin: {profile.Name} · manifest live r{live.Revision}. Publish/Pribadi per mod diatur di tab Mod.";
         foreach (var file in ManifestPublisher.ProfileConfigFiles(profile))
         {
@@ -101,10 +113,18 @@ public sealed partial class AdminViewModel : ObservableObject
         });
         if (plan == null) return;
 
-        var title = plan.Diff.IsEmpty ? "Publish (tanpa perubahan isi)" : $"Publish manifest r{plan.Candidate.Manifest.Revision}";
+        var dry = AdminPublishService.DryRun ? " [DRY-RUN: tidak ada yang dikirim ke GitHub]" : "";
+        var title = (plan.Diff.IsEmpty ? "Publish (tanpa perubahan isi)" : $"Publish manifest r{plan.Candidate.Manifest.Revision}") + dry;
+        var warnings = ManifestPublisher.ConfirmationWarnings(plan);
         var confirmed = await _main.Dialogs.ConfirmAsync(title,
-            "Periksa baik-baik. Setelah klik \"Ya, publish\", semua teman akan mendapat perubahan ini saat Sync berikutnya.",
+            warnings[0] + "\n\nPeriksa baik-baik. Setelah klik \"Ya, publish\", semua teman akan mendapat perubahan ini saat Sync berikutnya.",
             plan.Describe(), "Ya, publish");
+        // Empty diff: a second, louder question whose default (Enter/focus) is Batal.
+        if (confirmed && warnings.Contains(ManifestPublisher.EmptyDiffWarning))
+            confirmed = await _main.Dialogs.ConfirmAsync("Revisi kosong" + dry, ManifestPublisher.EmptyDiffWarning,
+                $"Manifest r{plan.Candidate.Manifest.Revision} akan sama isinya dengan r{plan.Candidate.Manifest.Revision - 1}. " +
+                "Biasanya ini tanda mod di profil admin belum di-update (klik Cek update → Update semua dulu).",
+                "Tetap publish", danger: true, cancelIsDefault: true);
         if (!confirmed)
         {
             LastResult = "Publish dibatalkan.";
@@ -114,6 +134,13 @@ public sealed partial class AdminViewModel : ObservableObject
         {
             var progress = new Progress<string>(s => _main.SetStatus(s));
             var result = await _main.Admin.PublishAsync(plan, progress, CancellationToken.None);
+            if (result.DryRun)
+            {
+                LastResult = $"DRY-RUN r{result.Revision}: tidak ada yang dikirim ke GitHub (lihat launcher.log).";
+                _main.SetStatus(LastResult);
+                await _main.Dialogs.InfoAsync("Dry-run publish", LastResult);
+                return;
+            }
             LastResult = $"Terpublish r{result.Revision}: commit {result.CommitSha[..Math.Min(7, result.CommitSha.Length)]}, release {result.ReleaseUrl}";
             _main.SetStatus(LastResult);
             await _main.Dialogs.InfoAsync("Publish berhasil",

@@ -52,6 +52,11 @@ public sealed class ThunderstoreClient : IThunderstoreClient
 
     public ThunderstoreClient(DataPaths paths) => _paths = paths;
 
+    public const string IndexUrl = "https://thunderstore.io/c/valheim/api/v1/package/";
+
+    /// <summary>One writer of <c>thunderstore-index.json</c> at a time ("Cari mod" and the update check share it).</summary>
+    public static readonly SemaphoreSlim IndexGate = new(1, 1);
+
     public static string DownloadUrl(PackageRef pkg) =>
         $"https://thunderstore.io/package/download/{pkg.Author}/{pkg.Name}/{pkg.Version}/";
 
@@ -98,17 +103,25 @@ public sealed class ThunderstoreClient : IThunderstoreClient
         var fresh = File.Exists(file) && DateTime.Now - File.GetLastWriteTime(file) < TimeSpan.FromDays(1);
         if (forceRefresh || !fresh)
         {
+            await IndexGate.WaitAsync(ct).ConfigureAwait(false);
             try
             {
-                await Http.DownloadFileAsync("https://thunderstore.io/c/valheim/api/v1/package/", file, null, ct).ConfigureAwait(false);
+                // The update check may have refreshed it while we waited.
+                var freshNow = File.Exists(file) && DateTime.Now - File.GetLastWriteTime(file) < TimeSpan.FromDays(1);
+                if (forceRefresh || !freshNow) await Http.DownloadFileAsync(IndexUrl, file, null, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException && File.Exists(file))
             {
                 AppLog.Warn($"Thunderstore index refresh failed, using cache: {ex.Message}");
             }
+            finally
+            {
+                IndexGate.Release();
+            }
         }
         if (!File.Exists(file)) return Array.Empty<TsIndexPackage>();
-        await using var s = File.OpenRead(file);
+        // Shared so the update check can replace the file meanwhile (it is replaced by a move, never written in place).
+        await using var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, useAsync: true);
         try
         {
             return await JsonSerializer.DeserializeAsync<List<TsIndexPackage>>(s, JsonUtil.SnakeOptions, ct).ConfigureAwait(false)

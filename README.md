@@ -44,7 +44,7 @@ Dicek otomatis saat launcher dibuka dan tiap 30 menit selama terbuka. Tombol **C
 - **Thunderstore**: semua mod Thunderstore di profilmu dibandingkan dengan versi terbaru di Thunderstore.
   - Mod dari manifest tetap di versi manifest (= versi server; server menolak versi lain). Muncul info "versi baru ada di Thunderstore, menunggu admin update server", tanpa tombol update.
   - Mod tambahanmu (di luar manifest) punya tombol **Update**: satu mod, dengan konfirmasi, tidak pernah otomatis. Tutup Valheim dulu.
-  - Mode admin: daftar yang sama jadi pengingat untuk admin (update server, lalu publish manifest baru). Mod manifest tidak pernah di-update otomatis.
+  - Mode admin: mod manifest juga punya tombol **Update** (plus **Update semua**), tapi hanya memasang versi baru di profil admin. Teman baru dapat setelah admin update server dan publish manifest (lihat [Untuk admin](#untuk-admin)).
 - **Launcher baru**: banner biru "Launcher vX tersedia" dengan tombol **Unduh** (buka unduhan exe di browser). Tutup launcher, ganti file exe lama dengan yang baru (nama file sama), buka lagi.
 - **Main** saat profil belum di-Sync ke manifest terbaru: muncul peringatan "Manifest belum di-sync (profil rM, manifest rN)" dengan pilihan **Sync dulu / Tetap main / Batal**.
 
@@ -123,6 +123,20 @@ Klik **Sync** lalu cek tab **Cek log**. Mod tambahan di grup "Di luar manifest" 
 
 - Manifest dan cara meregenerasinya: [docs/manifest.md](docs/manifest.md).
 - Mode admin (khusus PC admin): **Pengaturan → Mode admin**, token GitHub disimpan di Windows Credential Manager. Tiap mod punya saklar **Publish/Pribadi**; tombol **Siapkan publish…** di tab **Admin** menampilkan diff lalu minta konfirmasi **Ya, publish**.
+
+### Alur update mod (admin)
+
+1. **Cek update** — daftar "Update di Thunderstore" menampilkan semua mod yang punya versi lebih baru, termasuk mod manifest.
+2. **Update** (satu mod) atau **Update semua** (semua mod manifest yang tertinggal) — dengan konfirmasi; Valheim harus ditutup. Versi baru hanya dipasang di profil admin yang aktif. Mod yang sudah di-update tapi belum dipublish diberi tanda **belum dipublish** ("versi lokal 7.6.6, manifest 7.6.3 — belum dipublish") di tab **Mod**, dan tab **Admin** menampilkan banner **Ada N perubahan siap publish**.
+3. **Update server** (Raznar) ke versi yang sama persis. Pemain dengan versi beda ditolak server.
+4. **Siapkan publish…** di tab **Admin** — diff harus berisi versi-versi baru tadi. Sebelum publish selalu muncul peringatan "Pastikan server sudah memakai versi yang sama". Kalau diff kosong, muncul peringatan kedua "Tidak ada perubahan isi — yakin publish revisi kosong?" dengan tombol default **Batal**: biasanya itu tanda langkah 2 terlewat.
+5. **Ya, publish** — teman mendapat versi baru saat Sync berikutnya.
+
+Catatan:
+- Mode teman tidak berubah: mod manifest tetap terkunci di versi manifest (= server).
+- Sync di profil admin akan menurunkan versi yang belum dipublish kembali ke manifest; preview Sync memberi peringatan dulu.
+- Cek versi Thunderstore memakai indeks komunitas (`cache\thunderstore-index.json`, sama dengan "Cari mod") selama umurnya < 1 hari, kalau tidak diunduh sekali. Hanya paket yang tidak ada di indeks dicek satu per satu (maks. 2 sekaligus, menunggu sesuai `Retry-After` kalau kena HTTP 429).
+- Uji publish tanpa mengirim apa pun ke GitHub: jalankan launcher dengan variabel lingkungan `SURABILITY_PUBLISH_DRYRUN=1`.
 
 ## Baris perintah
 

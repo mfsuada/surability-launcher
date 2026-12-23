@@ -3,7 +3,9 @@ namespace SurabilityLauncher.Services;
 /// <summary>UI interactions the view models need from the window.</summary>
 public interface IDialogService
 {
-    Task<bool> ConfirmAsync(string title, string message, string? details, string okText, string cancelText = "Batal", bool danger = false);
+    /// <param name="cancelIsDefault">Enter and the initial focus go to the cancel button (risky actions).</param>
+    Task<bool> ConfirmAsync(string title, string message, string? details, string okText, string cancelText = "Batal", bool danger = false,
+        bool cancelIsDefault = false);
     /// <summary>Dialog with several buttons; returns the index of the clicked one, -1 when closed.</summary>
     Task<int> ChoiceAsync(string title, string message, string? details, params string[] buttons);
     Task InfoAsync(string title, string message, string? details = null);

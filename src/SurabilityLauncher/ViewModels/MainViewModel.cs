@@ -127,8 +127,12 @@ public sealed partial class MainViewModel : ViewModelBase
         ? $"Update di Thunderstore ({ThunderstoreUpdates.Count})"
         : $"Versi baru di Thunderstore ({ThunderstoreUpdates.Count})";
     public string ThunderstoreHint => IsAdmin
-        ? "Pengingat admin: update server dulu, lalu publish manifest baru. Mod manifest tidak pernah di-update otomatis."
+        ? "Admin: Update (semua) memasang versi baru di profil admin saja. Lalu update server, Siapkan publish, Ya, publish."
         : "Mod dari manifest tetap di versi server (versi lain ditolak server). Mod tambahanmu boleh di-update manual.";
+    /// <summary>Admin: manifest mods behind Thunderstore that "Update semua" would install.</summary>
+    public IReadOnlyList<ThunderstoreUpdateItem> AdminManifestUpdates => ThunderstoreUpdates.Where(u => u.InManifest && u.CanUpdate).ToList();
+    public bool CanUpdateAll => IsAdmin && AdminManifestUpdates.Count > 0;
+    public string UpdateAllText => $"Update semua ({AdminManifestUpdates.Count})";
     public int UpdateCount => Updates?.Count ?? 0;
     public bool HasUpdateCount => UpdateCount > 0;
 
@@ -149,6 +153,7 @@ public sealed partial class MainViewModel : ViewModelBase
                  {
                      nameof(HasManifestBanner), nameof(ManifestBannerTitle), nameof(ManifestBannerNotes), nameof(HasManifestBannerNotes),
                      nameof(HasThunderstoreUpdates), nameof(ThunderstoreHeader), nameof(ThunderstoreHint), nameof(UpdateCount), nameof(HasUpdateCount),
+                     nameof(AdminManifestUpdates), nameof(CanUpdateAll), nameof(UpdateAllText),
                  })
             OnPropertyChanged(name);
     }
@@ -157,6 +162,7 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(ThunderstoreHeader));
         OnPropertyChanged(nameof(ThunderstoreHint));
+        OnPropertyChanged(nameof(CanUpdateAll));
         if (Updates != null) _ = CheckUpdatesAsync(force: false, refetchManifest: false);
     }
 
@@ -255,6 +261,21 @@ public sealed partial class MainViewModel : ViewModelBase
         if (NewAppVersion != null) Dialogs.OpenUrl(NewAppVersion.ExeUrl ?? NewAppVersion.PageUrl);
     }
 
+    /// <summary>
+    /// Re-checks an item against the profile and manifest on screen right now (the list may be older): friends only for
+    /// off-manifest mods, an admin also for manifest mods. Null = fine, else the reason.
+    /// </summary>
+    private string? WhyNotUpdatable(Profile profile, ThunderstoreUpdateItem item)
+    {
+        var entry = profile.LoadState().Find(item.Id);
+        if (!string.Equals(Updates?.ProfileName, profile.Name, StringComparison.OrdinalIgnoreCase) || entry == null || Manifest == null)
+            return $"{item.Id} tidak ada di profil {profile.Name} (atau manifest belum diambil). Klik Cek update.";
+        var pinned = Manifest.Mods.Any(m => string.Equals(m.Package, item.Id, StringComparison.OrdinalIgnoreCase)) || entry.Source == ModSource.Manifest;
+        if (pinned && !(Svc.Settings.AdminMode && Updates?.IsAdmin == true))
+            return $"{item.Id} ada di manifest: versinya mengikuti server, menunggu admin.";
+        return null;
+    }
+
     public async Task UpdateThunderstoreModAsync(ThunderstoreUpdateItem item)
     {
         var profile = CurrentProfile;
@@ -264,13 +285,9 @@ public sealed partial class MainViewModel : ViewModelBase
             await Dialogs.InfoAsync("Update mod", "Sedang ada proses lain. Tunggu sampai selesai.");
             return;
         }
-        // The list may be older than the profile/manifest on screen: re-check that this is still an off-manifest mod here.
-        var entry = profile.LoadState().Find(item.Id);
-        var pinned = Manifest == null || Manifest.Mods.Any(m => string.Equals(m.Package, item.Id, StringComparison.OrdinalIgnoreCase));
-        if (!string.Equals(Updates?.ProfileName, profile.Name, StringComparison.OrdinalIgnoreCase) || entry == null ||
-            entry.Source == ModSource.Manifest || pinned)
+        if (WhyNotUpdatable(profile, item) is { } why)
         {
-            await Dialogs.InfoAsync("Update mod", $"{item.Id} tidak bisa di-update dari sini (mod manifest atau bukan di profil {profile.Name}).");
+            await Dialogs.InfoAsync("Update mod", why);
             return;
         }
         if (Svc.Platform.IsProcessRunning("valheim"))
@@ -278,16 +295,75 @@ public sealed partial class MainViewModel : ViewModelBase
             await Dialogs.InfoAsync("Update mod", "Tutup Valheim dulu sebelum meng-update mod.");
             return;
         }
-        if (!await Dialogs.ConfirmAsync("Update mod",
-                $"Update {item.Id} {item.Current} → {item.Latest} di profil {profile.Name}? Hanya mod ini; dependensi yang belum ada ikut dipasang. Config tetap.",
-                null, "Update"))
+        var msg = item.InManifest
+            ? $"Update {item.Id} {item.Current} → {item.Latest} di profil admin {profile.Name}? Teman baru dapat setelah kamu update server dan publish manifest. " +
+              "Dependensi yang belum ada ikut dipasang. Config tetap."
+            : $"Update {item.Id} {item.Current} → {item.Latest} di profil {profile.Name}? Hanya mod ini; dependensi yang belum ada ikut dipasang. Config tetap.";
+        if (!await Dialogs.ConfirmAsync("Update mod", msg, null, "Update"))
             return;
         await RunBusyAsync($"Update {item.Id}…", async () =>
         {
             await Task.Run(() => Svc.InstallFromThunderstoreAsync(profile, pkg with { Version = item.Latest }, null, CancellationToken.None));
+            AppLog.Info($"Updated {item.Id} {item.Current} -> {item.Latest} in {profile.Name}{(item.InManifest ? " (manifest mod, admin)" : "")}");
             RebuildModList();
+            AdminTab.Reload();
             SetStatus($"{item.Id} di-update ke {item.Latest}.");
         });
+        await CheckUpdatesAsync(force: false, refetchManifest: false);
+    }
+
+    /// <summary>Admin: installs the latest Thunderstore version of every manifest mod behind it, into the admin profile.</summary>
+    [RelayCommand]
+    private async Task UpdateAllAsync()
+    {
+        var profile = CurrentProfile;
+        var items = AdminManifestUpdates;
+        if (profile == null || items.Count == 0 || !Svc.Settings.AdminMode) return;
+        if (IsBusy)
+        {
+            await Dialogs.InfoAsync("Update semua", "Sedang ada proses lain. Tunggu sampai selesai.");
+            return;
+        }
+        if (items.Select(i => WhyNotUpdatable(profile, i)).FirstOrDefault(w => w != null) is { } why)
+        {
+            await Dialogs.InfoAsync("Update semua", why);
+            return;
+        }
+        if (Svc.Platform.IsProcessRunning("valheim"))
+        {
+            await Dialogs.InfoAsync("Update semua", "Tutup Valheim dulu sebelum meng-update mod.");
+            return;
+        }
+        var details = string.Join("\n", items.Select(i => $"• {i.Id} {i.Current} → {i.Latest}"));
+        if (!await Dialogs.ConfirmAsync("Update semua",
+                $"Update {items.Count} mod manifest ke versi terbaru Thunderstore di profil admin {profile.Name}? " +
+                "Teman baru dapat setelah kamu update server dan publish manifest. Config tetap.",
+                details, "Update semua"))
+            return;
+        var failed = new List<string>();
+        await RunBusyAsync("Update semua…", async () =>
+        {
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                SetStatus($"[{i + 1}/{items.Count}] Update {item.Id} → {item.Latest}…", (double)i / items.Count);
+                try
+                {
+                    var pkg = PackageRef.Parse(item.Id) with { Version = item.Latest };
+                    await Task.Run(() => Svc.InstallFromThunderstoreAsync(profile, pkg, null, CancellationToken.None));
+                    AppLog.Info($"Updated {item.Id} {item.Current} -> {item.Latest} in {profile.Name} (update all, admin)");
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    AppLog.Error($"Update {item.Id}", ex);
+                    failed.Add($"{item.Id}: {ex.Message}");
+                }
+            }
+            RebuildModList();
+            AdminTab.Reload();
+            SetStatus(failed.Count == 0 ? $"{items.Count} mod di-update. Belum dipublish." : $"{items.Count - failed.Count}/{items.Count} mod di-update.");
+        });
+        if (failed.Count > 0) await Dialogs.InfoAsync("Update semua", "Sebagian gagal:", string.Join("\n", failed));
         await CheckUpdatesAsync(force: false, refetchManifest: false);
     }
 
@@ -348,6 +424,7 @@ public sealed partial class MainViewModel : ViewModelBase
         }
         if (quiet) return;
         RebuildModList();
+        if (Svc.Settings.AdminMode) AdminTab.Reload(); // pending-publish banner depends on the live manifest
         SetStatus(Manifest == null ? "Offline: manifest belum pernah diambil." : "Siap.");
     }
 
@@ -365,20 +442,26 @@ public sealed partial class MainViewModel : ViewModelBase
         if (m != null)
         {
             var bep = state.BepInEx;
-            ManifestMods.Add(new ModItemViewModel(this, m.Bepinex.Package, bep, m.Bepinex.Version, true, false, true));
+            var plan = SyncPlanner.Plan(m, state, profile);
+            // Admin: versions ahead of the manifest are unpublished local updates, not something Sync should "fix".
+            UpdateAvailable = plan.NeedsSync(admin);
+            UpdateBadge = plan.RevisionAhead ? $"Ada update r{m.Revision}" : UpdateAvailable ? "Belum lengkap" : "";
+            var pending = admin ? ManifestPublisher.PendingVersionChanges(state, m).ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase) : new();
+            PendingChange? Pending(string id) => pending.TryGetValue(id, out var c) ? c : null;
+
+            ManifestMods.Add(new ModItemViewModel(this, m.Bepinex.Package, bep, m.Bepinex.Version, true, false, true) { PendingPublish = Pending(m.Bepinex.Package) });
             foreach (var mod in m.Mods.OrderBy(x => x.Package, StringComparer.OrdinalIgnoreCase))
             {
                 var e = state.Find(mod.Package);
-                ManifestMods.Add(new ModItemViewModel(this, mod.Package, e, mod.Version, true, admin, e == null || ManifestPublisher.EffectivePublish(e, live)));
+                ManifestMods.Add(new ModItemViewModel(this, mod.Package, e, mod.Version, true, admin, e == null || ManifestPublisher.EffectivePublish(e, live))
+                    { PendingPublish = Pending(mod.Package) });
             }
             foreach (var p in m.Plugins.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
             {
                 var e = state.Find(p.Name);
-                ManifestMods.Add(new ModItemViewModel(this, p.Name, e, p.Version, true, admin, e == null || ManifestPublisher.EffectivePublish(e, live)));
+                ManifestMods.Add(new ModItemViewModel(this, p.Name, e, p.Version, true, admin, e == null || ManifestPublisher.EffectivePublish(e, live))
+                    { PendingPublish = Pending(p.Name) });
             }
-            var plan = SyncPlanner.Plan(m, state, profile);
-            UpdateAvailable = plan.RevisionAhead || plan.HasPackageChanges;
-            UpdateBadge = plan.RevisionAhead ? $"Ada update r{m.Revision}" : plan.HasPackageChanges ? "Belum lengkap" : "";
             foreach (var e in SyncPlanner.OffManifest(m, state).OrderBy(x => x.Id, StringComparer.OrdinalIgnoreCase))
                 OffManifestMods.Add(new ModItemViewModel(this, e.Id, e, null, false, admin, ManifestPublisher.EffectivePublish(e, live)));
         }
@@ -455,6 +538,11 @@ public sealed partial class MainViewModel : ViewModelBase
             return;
         }
         var details = string.Join("\n", plan.Actions.Select(a => "• " + a.Describe()));
+        var downgrades = plan.Actions.Where(SyncPlan.IsAheadOfManifest).ToList();
+        if (Svc.Settings.AdminMode && downgrades.Count > 0)
+            details = "⚠ Sync menurunkan versi yang belum dipublish (kembali ke manifest r" + m.Revision + "):\n" +
+                      string.Join("\n", downgrades.Select(a => $"  {a.Id} {a.FromVersion} → {a.ToVersion}")) +
+                      "\nBatal kalau mau publish versi lokal ini dulu.\n\n" + details;
         if (plan.OffManifest.Count > 0)
             details += "\n\nTidak disentuh (di luar manifest):\n" + string.Join("\n", plan.OffManifest.Select(o => $"  {o.Id} {o.Version}"));
         var big = plan.Actions.Any(a => a.Id.Contains("PathOfValheiman", StringComparison.OrdinalIgnoreCase) && a.Kind is SyncActionKind.InstallMod or SyncActionKind.UpdateMod);
@@ -485,7 +573,7 @@ public sealed partial class MainViewModel : ViewModelBase
         {
             // Warn, don't block: the server rejects clients whose mod versions differ from its own.
             var plan = Svc.Plan(profile, Manifest);
-            if (plan.RevisionAhead || plan.HasPackageChanges)
+            if (plan.NeedsSync(Svc.Settings.AdminMode)) // the Sync preview warns about downgrading unpublished admin updates
             {
                 var msg = plan.RevisionAhead
                     ? $"Manifest belum di-sync (profil r{plan.SyncedRevision}, manifest r{plan.ManifestRevision}). Server menolak versi mod yang beda."

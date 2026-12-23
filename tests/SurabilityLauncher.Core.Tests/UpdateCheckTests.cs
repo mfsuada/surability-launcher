@@ -187,6 +187,57 @@ public class UpdateReportTests : IDisposable
     }
 
     [Fact]
+    public void CompareThunderstore_Admin_ManifestModsUpdatableAgainstInstalledVersion_FriendLocked()
+    {
+        var (_, s) = ProfileAtR1(_tmp);
+        var online = Online(("treextr-PathOfValheiman", "7.7.0"), ("ValheimModding-JsonDotNET", "13.1.0"), ("denikson-BepInExPack_Valheim", "5.4.2400"));
+
+        var friend = UpdateReport.CompareThunderstore(s, Manifest(), online, admin: false);
+        Assert.All(friend, u => Assert.False(u.CanUpdate));
+        Assert.Equal("7.6.3", friend.Single(u => u.Id == "treextr-PathOfValheiman").CurrentVersion);
+
+        var admin = UpdateReport.CompareThunderstore(s, Manifest(), online, admin: true);
+        var pov = admin.Single(u => u.Id == "treextr-PathOfValheiman");
+        Assert.Equal(("7.5.7", "7.7.0", "7.6.3", true, true), (pov.CurrentVersion, pov.LatestVersion, pov.ManifestVersion, pov.InManifest, pov.CanUpdate));
+        Assert.True(admin.Single(u => u.Id == "ValheimModding-JsonDotNET").CanUpdate); // Sync-installed dependency
+        Assert.False(admin.Single(u => u.Id == "denikson-BepInExPack_Valheim").CanUpdate); // never by hand
+    }
+
+    [Fact]
+    public void CompareThunderstore_Admin_LocalAlreadyAtLatest_NoEntry_EvenThoughManifestIsBehind()
+    {
+        var (_, s) = ProfileAtR1(_tmp);
+        s.Find("treextr-PathOfValheiman")!.Version = "7.7.0";
+        Assert.DoesNotContain(UpdateReport.CompareThunderstore(s, Manifest(), Online(("treextr-PathOfValheiman", "7.7.0")), admin: true),
+            u => u.Id == "treextr-PathOfValheiman");
+        Assert.Contains(UpdateReport.CompareThunderstore(s, Manifest(), Online(("treextr-PathOfValheiman", "7.7.0")), admin: false),
+            u => u.Id == "treextr-PathOfValheiman");
+    }
+
+    [Fact]
+    public void CompareThunderstore_Admin_WithoutManifest_StillNothingUpdatable()
+    {
+        var (_, s) = ProfileAtR1(_tmp);
+        var list = UpdateReport.CompareThunderstore(s, null, Online(("treextr-PathOfValheiman", "7.7.0")), admin: true);
+        Assert.All(list, u => Assert.False(u.CanUpdate));
+    }
+
+    [Fact]
+    public void ComposeManifest_Admin_LocalUpdateAheadOfManifest_IsNotAttentionOrDowngrade()
+    {
+        var (p, s) = ProfileAtR1(_tmp);
+        s.SyncedRevision = 2;
+        s.Find("treextr-PathOfValheiman")!.Version = "7.6.6"; // admin updated locally, manifest still 7.6.3
+        s.Find("PovEpicRings")!.Version = "1.1.0";
+        var admin = UpdateReport.ComposeManifest(Manifest(), s, p, admin: true);
+        Assert.False(admin.NeedsAttention);
+        Assert.Empty(admin.Changes);
+        var friend = UpdateReport.ComposeManifest(Manifest(), s, p);
+        Assert.True(friend.NeedsAttention); // a friend at 7.6.6 must go back to the server's 7.6.3
+        Assert.Equal(new[] { "Update treextr-PathOfValheiman 7.6.6 → 7.6.3" }, friend.Changes);
+    }
+
+    [Fact]
     public void CompareThunderstore_SkipsOwnPluginsUnknownAndOddVersions()
     {
         var (_, s) = ProfileAtR1(_tmp);
@@ -258,8 +309,12 @@ public class UpdateCheckServiceTests : IDisposable
         new(new HttpClient(_http), _paths, current, () => _now)
         {
             ThunderstoreApiBase = "https://ts.test/api/experimental/package/",
+            ThunderstoreIndexUrl = "https://ts.test/c/valheim/api/v1/package/",
             ReleaseApiUrl = "https://gh.test/repos/o/r/releases/latest",
+            Delay = (d, _) => { lock (_waits) _waits.Add(d); return Task.CompletedTask; },
         };
+
+    private readonly List<TimeSpan> _waits = new();
 
     private UpdateCheckRequest Request(Profile p, bool admin = false, bool force = false) =>
         new(p, new ManifestFetchResult(UpdateReportTests.Manifest(), false, null), admin, force);
@@ -282,15 +337,17 @@ public class UpdateCheckServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Check_AdminAndFriend_SameListButManifestModsNeverUpdatable()
+    public async Task Check_FriendManifestModsLocked_AdminManifestModsUpdatable()
     {
         var (p, _) = UpdateReportTests.ProfileAtR1(_tmp);
         var friend = await Service().CheckAsync(Request(p, admin: false), CancellationToken.None);
         var admin = await Service().CheckAsync(Request(p, admin: true), CancellationToken.None);
         Assert.False(friend.IsAdmin);
         Assert.True(admin.IsAdmin);
-        Assert.Equal(friend.Thunderstore, admin.Thunderstore);
-        Assert.All(admin.Thunderstore.Where(t => t.InManifest), t => Assert.False(t.CanUpdate));
+        Assert.All(friend.Thunderstore.Where(t => t.InManifest), t => Assert.False(t.CanUpdate));
+        var pov = admin.Thunderstore.Single(t => t.Id == "treextr-PathOfValheiman");
+        Assert.True(pov.CanUpdate);
+        Assert.Equal(("7.5.7", "7.6.3"), (pov.CurrentVersion, pov.ManifestVersion)); // admin compares the installed version
         Assert.True(admin.Thunderstore.Single(t => t.Id == "Friend-ExtraMod").CanUpdate);
     }
 
@@ -439,24 +496,156 @@ public class UpdateCheckServiceTests : IDisposable
         Assert.Equal(7, _http.Calls);
     }
 
+    private const string IndexJson = """
+        [
+          {"name":"PathOfValheiman","full_name":"treextr-PathOfValheiman","package_url":"https://ts/pov/","versions":[{"version_number":"7.8.0"}]},
+          {"name":"ExtraMod","full_name":"Friend-ExtraMod","versions":[{"version_number":"2.0.0"}]},
+          {"name":"Jotunn","full_name":"ValheimModding-Jotunn","versions":[{"version_number":"2.30.3"}]},
+          {"name":"JsonDotNET","full_name":"ValheimModding-JsonDotNET","versions":[{"version_number":"13.0.4"}]},
+          {"name":"BepInExPack_Valheim","full_name":"denikson-BepInExPack_Valheim","versions":[{"version_number":"5.4.2360"}]}
+        ]
+        """;
+
+    [Fact]
+    public async Task MissingIndex_IsDownloadedOnce_ThenOnlyMissingPackagesUseTheApi()
+    {
+        var (p, _) = UpdateReportTests.ProfileAtR1(_tmp);
+        _http.Respond("c/valheim/api/v1/package/", IndexJson);
+        var svc = Service();
+        var r = await svc.CheckAsync(Request(p), CancellationToken.None);
+
+        Assert.Equal(1, _http.IndexCalls);
+        Assert.Equal(1 + 1, _http.Calls); // Old-DroppedMod (not in the index) + release
+        Assert.True(File.Exists(_paths.ThunderstoreIndexFile));
+        Assert.Equal("7.8.0", r.Thunderstore.Single(t => t.Id == "treextr-PathOfValheiman").LatestVersion);
+
+        await svc.CheckAsync(Request(p, force: true), CancellationToken.None);
+        Assert.Equal(1, _http.IndexCalls); // < 1 day old: reused, not downloaded again
+    }
+
+    [Fact]
+    public async Task IndexDownloadFails_FallsBackToApi_AndDoesNotRetryTheDownloadEveryCheck()
+    {
+        var (p, _) = UpdateReportTests.ProfileAtR1(_tmp);
+        var svc = Service(); // no index route → 404
+        var r = await svc.CheckAsync(Request(p), CancellationToken.None);
+        Assert.Equal(1, _http.IndexCalls);
+        Assert.Equal(6 + 1, _http.Calls);
+        Assert.Empty(r.Errors);
+
+        await svc.CheckAsync(Request(p, force: true), CancellationToken.None);
+        Assert.Equal(1, _http.IndexCalls);
+    }
+
+    [Fact]
+    public async Task PerPackageApi_NeverMoreThanTwoInFlight()
+    {
+        var (p, s) = UpdateReportTests.ProfileAtR1(_tmp);
+        for (var i = 0; i < 20; i++)
+        {
+            s.Mods.Add(new ModEntry { Id = $"Bulk-Mod{i}", Kind = ModKind.Package, Version = "1.0.0", Source = ModSource.Thunderstore });
+            _http.Respond($"api/experimental/package/Bulk/Mod{i}/", Pkg("1.0.0"));
+        }
+        p.SaveState(s);
+        _http.Latency = TimeSpan.FromMilliseconds(15);
+        await Service().CheckAsync(Request(p), CancellationToken.None);
+        Assert.Equal(26 + 1, _http.Calls);
+        Assert.InRange(_http.MaxInFlight, 1, UpdateCheckService.Parallel);
+    }
+
+    [Fact]
+    public async Task Http429_WaitsRetryAfter_ThenSucceeds()
+    {
+        var (p, _) = UpdateReportTests.ProfileAtR1(_tmp);
+        _http.Throttle("api/experimental/package/treextr/PathOfValheiman/",
+            (HttpStatusCode.TooManyRequests, TimeSpan.FromSeconds(7)), (HttpStatusCode.TooManyRequests, null));
+        var r = await Service().CheckAsync(Request(p), CancellationToken.None);
+
+        Assert.Empty(r.Errors);
+        Assert.Equal("7.7.0", r.Thunderstore.Single(t => t.Id == "treextr-PathOfValheiman").LatestVersion);
+        Assert.Equal(new[] { TimeSpan.FromSeconds(7), TimeSpan.FromSeconds(4) }, _waits); // Retry-After honoured, else 2 s << attempt
+        Assert.Equal(6 + 2 + 1, _http.Calls);
+    }
+
+    [Fact]
+    public async Task Http429_HugeRetryAfter_IsCapped()
+    {
+        var (p, _) = UpdateReportTests.ProfileAtR1(_tmp);
+        _http.Throttle("api/experimental/package/Friend/ExtraMod/", (HttpStatusCode.TooManyRequests, TimeSpan.FromHours(1)));
+        await Service().CheckAsync(Request(p), CancellationToken.None);
+        Assert.Equal(new[] { UpdateCheckService.MaxRetryWait }, _waits);
+    }
+
+    [Fact]
+    public async Task Http429_PersistsBeyondRetries_StopsRemainingLookups_ReportsError()
+    {
+        var (p, _) = UpdateReportTests.ProfileAtR1(_tmp);
+        var all = Enumerable.Repeat((HttpStatusCode.TooManyRequests, (TimeSpan?)TimeSpan.FromSeconds(1)), 10).ToArray();
+        foreach (var url in new[] { "treextr/PathOfValheiman/", "ValheimModding/Jotunn/", "ValheimModding/JsonDotNET/",
+                     "denikson/BepInExPack_Valheim/", "Friend/ExtraMod/", "Old/DroppedMod/" })
+            _http.Throttle("api/experimental/package/" + url, all);
+
+        var r = await Service().CheckAsync(Request(p), CancellationToken.None);
+        Assert.Contains(r.Errors, e => e.StartsWith("Thunderstore:") && e.Contains("429"));
+        // At most the first Parallel packages used up their retries; the rest were not requested at all.
+        Assert.InRange(_http.Calls - 1, UpdateCheckService.MaxRetries + 1, UpdateCheckService.Parallel * (UpdateCheckService.MaxRetries + 1));
+    }
+
     private sealed class FakeHandler : HttpMessageHandler
     {
         private readonly Dictionary<string, (HttpStatusCode, string)> _routes = new();
-        private int _calls;
+        private int _calls, _indexCalls;
+        /// <summary>Per-package and release API calls (the community index download is counted in <see cref="IndexCalls"/>).</summary>
         public int Calls => _calls;
+        public int IndexCalls => _indexCalls;
         public bool FailAll { get; set; }
+
+        private readonly Dictionary<string, Queue<(HttpStatusCode Code, TimeSpan? RetryAfter)>> _scripted = new();
+        private int _inFlight, _maxInFlight;
+        /// <summary>Most requests that were in flight at the same time.</summary>
+        public int MaxInFlight => _maxInFlight;
+        /// <summary>Delays each response so overlapping requests become visible.</summary>
+        public TimeSpan Latency { get; set; }
 
         public void Respond(string urlSuffix, string body) => _routes[urlSuffix] = (HttpStatusCode.OK, body);
         public void Respond(string urlSuffix, HttpStatusCode code, string body) => _routes[urlSuffix] = (code, body);
+        /// <summary>The next calls to the url answer these statuses first, then the normal route.</summary>
+        public void Throttle(string urlSuffix, params (HttpStatusCode, TimeSpan?)[] first) => _scripted[urlSuffix] = new(first);
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            Interlocked.Increment(ref _calls);
-            if (FailAll) throw new HttpRequestException("No such host is known.");
             var url = request.RequestUri!.ToString();
-            var hit = _routes.FirstOrDefault(r => url.EndsWith(r.Key, StringComparison.Ordinal));
-            var (code, body) = hit.Key == null ? (HttpStatusCode.NotFound, "{}") : hit.Value;
-            return Task.FromResult(new HttpResponseMessage(code) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+            Interlocked.Increment(ref url.Contains("/c/valheim/api/v1/package/") ? ref _indexCalls : ref _calls);
+            if (FailAll) throw new HttpRequestException("No such host is known.");
+            return SendSlowAsync(url, ct);
+        }
+
+        private async Task<HttpResponseMessage> SendSlowAsync(string url, CancellationToken ct)
+        {
+            var now = Interlocked.Increment(ref _inFlight);
+            lock (_routes) _maxInFlight = Math.Max(_maxInFlight, now);
+            try
+            {
+                if (Latency > TimeSpan.Zero) await Task.Delay(Latency, ct);
+                lock (_scripted)
+                {
+                    var q = _scripted.FirstOrDefault(r => url.EndsWith(r.Key, StringComparison.Ordinal)).Value;
+                    if (q is { Count: > 0 })
+                    {
+                        var (sc, ra) = q.Dequeue();
+                        var resp = new HttpResponseMessage(sc) { Content = new StringContent("{}") };
+                        if (ra != null) resp.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(ra.Value);
+                        return resp;
+                    }
+                }
+                var hit = _routes.FirstOrDefault(r => url.EndsWith(r.Key, StringComparison.Ordinal));
+                var (code, body) = hit.Key == null ? (HttpStatusCode.NotFound, "{}") : hit.Value;
+                return new HttpResponseMessage(code) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _inFlight);
+            }
         }
     }
 }

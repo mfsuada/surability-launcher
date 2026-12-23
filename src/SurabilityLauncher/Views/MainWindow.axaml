@@ -84,6 +84,9 @@
           <Expander.Header>
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock Text="{Binding ThunderstoreHeader}" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <Button Classes="accent" Content="{Binding UpdateAllText}" Command="{Binding UpdateAllCommand}" IsVisible="{Binding CanUpdateAll}"
+                      Padding="10,2" VerticalAlignment="Center"
+                      ToolTip.Tip="Admin: update semua mod manifest ke versi Thunderstore terbaru di profil ini (dengan konfirmasi)" />
               <TextBlock Text="{Binding ThunderstoreHint}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </StackPanel>
           </Expander.Header>
@@ -100,7 +103,7 @@
                       </StackPanel>
                       <Button Grid.Column="1" Content="Thunderstore" Command="{Binding OpenPageCommand}" Margin="8,0,0,0" VerticalAlignment="Center" />
                       <Button Grid.Column="2" Content="Update" Command="{Binding UpdateCommand}" IsVisible="{Binding CanUpdate}"
-                              Margin="8,0,0,0" VerticalAlignment="Center" ToolTip.Tip="Update mod ini saja (dengan konfirmasi)" />
+                              Margin="8,0,0,0" VerticalAlignment="Center" ToolTip.Tip="Update mod ini saja di profil ini (dengan konfirmasi)" />
                     </Grid>
                   </Border>
                 </DataTemplate>

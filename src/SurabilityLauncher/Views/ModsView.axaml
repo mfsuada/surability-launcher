@@ -12,6 +12,7 @@
           <StackPanel Grid.Column="1" VerticalAlignment="Center">
             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
             <TextBlock Text="{Binding Subtitle}" Classes="muted" />
+            <TextBlock Text="{Binding PendingPublishText}" Foreground="#67E3F9" IsVisible="{Binding HasPendingPublish}" />
           </StackPanel>
           <Border Grid.Column="2" Classes="badge" Background="{Binding BadgeBrush}" IsVisible="{Binding HasBadge}">
             <TextBlock Text="{Binding Badge}" />

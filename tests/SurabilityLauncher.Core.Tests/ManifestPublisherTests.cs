@@ -3,6 +3,7 @@ using System.Text;
 using SurabilityLauncher.Core.Admin;
 using SurabilityLauncher.Core.Manifest;
 using SurabilityLauncher.Core.Profiles;
+using SurabilityLauncher.Core.Services;
 using SurabilityLauncher.Core.Tests.Support;
 using SurabilityLauncher.Core.Util;
 using Xunit;
@@ -665,4 +666,192 @@ public class ManifestPublisherTests : IDisposable
         c.PluginZips["Fajar-P-1.0.0.zip"] = ZipBuilder.Build(("plugins/P/P.dll", "x"));
         ManifestPublisher.Validate(c);
     }
+}
+
+public class PendingPublishAndWarningsTests : IDisposable
+{
+    private readonly TempDir _tmp = new();
+    public void Dispose() => _tmp.Dispose();
+
+    private static SyncManifest Live() => new()
+    {
+        Revision = 5,
+        Name = "Surability",
+        Bepinex = new BepInExInfo { Package = "denikson-BepInExPack_Valheim", Version = "5.4.2360" },
+        Mods =
+        {
+            new ManifestMod { Package = "treextr-PathOfValheiman", Version = "7.6.3" },
+            new ManifestMod { Package = "VladasZ-Railroads", Version = "0.5.12" },
+        },
+        Plugins = { new ManifestPlugin { Name = "PovEpicRings", Version = "1.0.0" } },
+    };
+
+    private static ModsState State(string pov = "7.6.3", string rail = "0.5.12", string rings = "1.0.0")
+    {
+        var s = new ModsState();
+        s.Mods.Add(new ModEntry { Id = "denikson-BepInExPack_Valheim", Kind = ModKind.BepInEx, Version = "5.4.2360", Source = ModSource.Manifest });
+        s.Mods.Add(new ModEntry { Id = "treextr-PathOfValheiman", Kind = ModKind.Package, Version = pov, Source = ModSource.Manifest });
+        s.Mods.Add(new ModEntry { Id = "VladasZ-Railroads", Kind = ModKind.Package, Version = rail, Source = ModSource.Manifest });
+        s.Mods.Add(new ModEntry { Id = "PovEpicRings", Kind = ModKind.Plugin, Version = rings, Source = ModSource.Manifest });
+        s.Mods.Add(new ModEntry { Id = "Extra-Mod", Kind = ModKind.Package, Version = "9.0.0", Source = ModSource.Thunderstore });
+        return s;
+    }
+
+    [Fact]
+    public void PendingVersionChanges_InSync_IsEmpty() => Assert.Empty(ManifestPublisher.PendingVersionChanges(State(), Live()));
+
+    [Fact]
+    public void PendingVersionChanges_LocalUpdates_AreListedWithBelumDipublishText()
+    {
+        var pending = ManifestPublisher.PendingVersionChanges(State(pov: "7.6.6", rail: "0.6.2", rings: "1.1.0"), Live());
+        Assert.Equal(new[] { "PovEpicRings", "treextr-PathOfValheiman", "VladasZ-Railroads" }, pending.Select(c => c.Id).ToArray());
+        Assert.Equal("versi lokal 7.6.6, manifest 7.6.3 — belum dipublish", pending.Single(c => c.Id == "treextr-PathOfValheiman").Describe());
+    }
+
+    [Fact]
+    public void PendingVersionChanges_IgnoresPrivateFlaggedAndOffManifestAndMissing()
+    {
+        var s = State(pov: "7.6.6", rail: "0.6.2");
+        s.Find("VladasZ-Railroads")!.Publish = false; // admin keeps it private: not part of the next publish
+        s.Mods.RemoveAll(m => m.Id == "PovEpicRings");
+        var pending = ManifestPublisher.PendingVersionChanges(s, Live());
+        Assert.Equal("treextr-PathOfValheiman", Assert.Single(pending).Id);
+    }
+
+    [Fact]
+    public void PendingVersionChanges_MatchWhatBuildCandidatePublishes()
+    {
+        var profile = ZipBuilder.NewProfile(_tmp, "Admin");
+        var s = State(pov: "7.6.6");
+        s.Mods.RemoveAll(m => m.Kind == ModKind.Plugin);
+        var live = Live();
+        live.Plugins.Clear();
+        var candidate = ManifestPublisher.BuildCandidate(profile, s, live, new Dictionary<string, byte[]>(), _ => null, DateTimeOffset.Now);
+        var plan = ManifestPublisher.Plan(live, candidate);
+        Assert.Equal(new[] { "treextr-PathOfValheiman 7.6.3 → 7.6.6" }, plan.Diff.ChangedMods);
+        Assert.Single(ManifestPublisher.PendingVersionChanges(s, live));
+    }
+
+    private PublishPlan PlanFor(ModsState s)
+    {
+        var profile = ZipBuilder.NewProfile(_tmp, "Admin" + Guid.NewGuid().ToString("N")[..6]);
+        var live = Live();
+        live.Plugins.Clear();
+        s.Mods.RemoveAll(m => m.Kind == ModKind.Plugin);
+        return ManifestPublisher.Plan(live, ManifestPublisher.BuildCandidate(profile, s, live, new Dictionary<string, byte[]>(), _ => null, DateTimeOffset.Now));
+    }
+
+    [Fact]
+    public void ConfirmationWarnings_EmptyDiff_AddsEmptyRevisionWarning()
+    {
+        var plan = PlanFor(State());
+        Assert.True(plan.Diff.IsEmpty);
+        Assert.Equal(new[] { ManifestPublisher.ServerWarning, ManifestPublisher.EmptyDiffWarning }, ManifestPublisher.ConfirmationWarnings(plan));
+        Assert.Equal("Tidak ada perubahan isi — yakin publish revisi kosong?", ManifestPublisher.EmptyDiffWarning);
+    }
+
+    [Fact]
+    public void ConfirmationWarnings_RealChange_OnlyServerWarning()
+    {
+        var plan = PlanFor(State(pov: "7.6.6"));
+        Assert.False(plan.Diff.IsEmpty);
+        Assert.Equal(new[] { ManifestPublisher.ServerWarning }, ManifestPublisher.ConfirmationWarnings(plan));
+        Assert.Contains("ditolak server", ManifestPublisher.ServerWarning);
+    }
+
+    [Fact]
+    public async Task DryRunClient_ExecutesWholePublish_WithoutAnyWriteReachingGitHub()
+    {
+        var plan = PlanFor(State(pov: "7.6.6"));
+        var dry = new DryRunGitHubClient();
+        var result = await ManifestPublisher.ExecuteAsync(plan, dry, null, CancellationToken.None);
+        Assert.Equal(6, result.Revision);
+        Assert.Contains(dry.Calls, c => c.StartsWith("(skipped) PUT manifest/surability.json"));
+        Assert.Contains(dry.Calls, c => c.StartsWith("(skipped) POST release manifest-r6"));
+        // The type has no HttpClient (or any field that could hold one): it cannot send a request at all.
+        Assert.DoesNotContain(typeof(DryRunGitHubClient).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public),
+            f => typeof(HttpClient).IsAssignableFrom(f.FieldType) || typeof(HttpMessageHandler).IsAssignableFrom(f.FieldType));
+    }
+
+    [Theory]
+    [InlineData("1", true)]
+    [InlineData("true", true)]
+    [InlineData("0", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void DryRun_EnvVar(string? value, bool expected) =>
+        Assert.Equal(expected, DryRunGitHubClient.IsEnabled(n => n == DryRunGitHubClient.EnvVar ? value : null));
+}
+
+public class AdminManifestModUpdateTests : IDisposable
+{
+    private readonly TempDir _tmp = new();
+    public void Dispose() => _tmp.Dispose();
+
+    [Fact]
+    public async Task InstallFromThunderstore_UpdatingManifestMod_KeepsManifestSource_NewDepIsPendingAsNew()
+    {
+        var paths = new DataPaths(_tmp.Combine("data"));
+        paths.EnsureCreated();
+        var svc = new LauncherService(paths, new LauncherSettings(), new SurabilityLauncher.Core.Platform.GenericPlatform());
+        // Zips pre-seeded in the download cache: no network.
+        ZipBuilder.BuildFile(Path.Combine(paths.ThunderstoreCacheDir, "treextr-PathOfValheiman-7.6.6.zip"),
+            ("manifest.json", ZipBuilder.ManifestJson("PathOfValheiman", "7.6.6", "New-Dep-1.0.0")), ("plugins/PoV.dll", "pov"));
+        ZipBuilder.BuildFile(Path.Combine(paths.ThunderstoreCacheDir, "New-Dep-1.0.0.zip"),
+            ("manifest.json", ZipBuilder.ManifestJson("Dep", "1.0.0")), ("plugins/Dep.dll", "dep"));
+        var profile = svc.Profiles.Get("Admin");
+        profile.EnsureCreated();
+        var st = new ModsState();
+        st.Mods.Add(new ModEntry { Id = "treextr-PathOfValheiman", Kind = ModKind.Package, Version = "7.6.3", Source = ModSource.Manifest });
+        profile.SaveState(st);
+
+        // Pin the dependency to the version it declares instead of asking Thunderstore for its latest.
+        var entry = await svc.InstallFromThunderstoreAsync(profile, new PackageRef("treextr", "PathOfValheiman", "7.6.6"), null, CancellationToken.None,
+            dependencyVersion: d => d.Version);
+
+        Assert.Equal(ModSource.Manifest, entry.Source);
+        var after = profile.LoadState();
+        Assert.Equal(ModSource.Manifest, after.Find("New-Dep")!.Source);
+        var live = new SyncManifest
+        {
+            Revision = 5,
+            Bepinex = new BepInExInfo { Package = "denikson-BepInExPack_Valheim", Version = "5.4.2360" },
+            Mods = { new ManifestMod { Package = "treextr-PathOfValheiman", Version = "7.6.3" } },
+        };
+        var pending = ManifestPublisher.PendingVersionChanges(after, live);
+        Assert.Equal(new[] { ("New-Dep", true), ("treextr-PathOfValheiman", false) }, pending.Select(c => (c.Id, c.IsNew)).ToArray());
+        Assert.Equal("dependensi baru 1.0.0 — belum dipublish", pending[0].Describe());
+    }
+
+    [Fact]
+    public void PendingVersionChanges_AdminBehindManifest_IsNotPending()
+    {
+        var s = new ModsState();
+        s.Mods.Add(new ModEntry { Id = "treextr-PathOfValheiman", Kind = ModKind.Package, Version = "7.5.7", Source = ModSource.Manifest });
+        var live = new SyncManifest { Mods = { new ManifestMod { Package = "treextr-PathOfValheiman", Version = "7.6.3" } } };
+        Assert.Empty(ManifestPublisher.PendingVersionChanges(s, live));
+    }
+
+    [Fact]
+    public void SyncPlan_NeedsSync_AdminIgnoresAheadVersions_WithoutAheadDropsDowngrades()
+    {
+        var plan = new SyncPlan { ManifestRevision = 5, SyncedRevision = 5 };
+        plan.Actions.Add(new SyncAction(SyncActionKind.UpdateMod, "treextr-PathOfValheiman", "7.6.6", "7.6.3"));
+        Assert.True(plan.NeedsSync(admin: false));
+        Assert.False(plan.NeedsSync(admin: true));
+        plan.Actions.Add(new SyncAction(SyncActionKind.InstallMod, "New-Mod", null, "1.0.0"));
+        Assert.True(plan.NeedsSync(admin: true));
+        Assert.Equal(new[] { "New-Mod" }, plan.WithoutAheadOfManifest().Actions.Select(a => a.Id).ToArray());
+    }
+}
+
+public class SyncPlanAheadTests
+{
+    [Theory]
+    [InlineData(SyncActionKind.UpdateMod, "7.6.6", "7.6.3", true)]
+    [InlineData(SyncActionKind.UpdateMod, "7.5.7", "7.6.3", false)]
+    [InlineData(SyncActionKind.UpdatePlugin, "1.1.0", "1.0.0", true)]
+    [InlineData(SyncActionKind.InstallMod, "7.6.6", "7.6.3", false)]
+    public void IsAheadOfManifest(SyncActionKind kind, string from, string to, bool expected) =>
+        Assert.Equal(expected, SyncPlan.IsAheadOfManifest(new SyncAction(kind, "x", from, to)));
 }
