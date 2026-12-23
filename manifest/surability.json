@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "name": "Surability",
-  "revision": 5,
-  "updatedAt": "2026-12-23T21:30:00+07:00",
-  "notes": "r5: Path of Valheiman 7.6.3 -> 7.6.6, Railroads 0.5.12 -> 0.6.2 (samakan dengan server)",
+  "revision": 6,
+  "updatedAt": "2026-12-23T21:35:00+07:00",
+  "notes": "r6: Path of Valheiman 7.6.6, Railroads 0.6.2 (samakan dengan server), SeneaL PoV Bridge 6.8.0 -> 6.9.0",
   "game": {
     "steamAppId": 892970,
     "valheimVersion": "1.0.32"
@@ -30,7 +30,7 @@
     },
     {
       "package": "SatanicPanic-SeneaL_PoV_Bridge",
-      "version": "6.8.0",
+      "version": "6.9.0",
       "required": true
     },
     {
