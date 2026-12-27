@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "name": "Surability",
-  "revision": 7,
-  "updatedAt": "2026-12-25T21:54:31+07:00",
-  "notes": "r7: tanpa perubahan isi",
+  "revision": 8,
+  "updatedAt": "2026-12-27T13:26:28+07:00",
+  "notes": "r8: 1 ditambah, 8 versi berubah",
   "game": {
     "steamAppId": 892970,
     "valheimVersion": "1.0.32"
@@ -15,7 +15,7 @@
   "mods": [
     {
       "package": "MidnightMods-StarLevelSystem",
-      "version": "1.37.1",
+      "version": "1.38.0",
       "required": true
     },
     {
@@ -25,12 +25,12 @@
     },
     {
       "package": "RandyKnapp-EpicLoot",
-      "version": "0.16.3",
+      "version": "0.16.4",
       "required": true
     },
     {
       "package": "SatanicPanic-SeneaL_PoV_Bridge",
-      "version": "6.9.0",
+      "version": "6.15.1",
       "required": true
     },
     {
@@ -70,17 +70,22 @@
     },
     {
       "package": "Therzie-Armory",
-      "version": "1.4.3",
+      "version": "1.5.0",
+      "required": true
+    },
+    {
+      "package": "Therzie-TherzieLibrary",
+      "version": "1.0.2",
       "required": true
     },
     {
       "package": "Therzie-Warfare",
-      "version": "1.9.6",
+      "version": "2.0.1",
       "required": true
     },
     {
       "package": "treextr-PathOfValheiman",
-      "version": "7.6.6",
+      "version": "7.6.10",
       "required": true
     },
     {
@@ -100,12 +105,12 @@
     },
     {
       "package": "VladasZ-Railroads",
-      "version": "0.6.2",
+      "version": "0.6.3",
       "required": true
     },
     {
       "package": "zolantris-ValheimRAFT",
-      "version": "5.1.4",
+      "version": "6.0.4",
       "required": true
     }
   ],
@@ -113,13 +118,13 @@
     {
       "name": "PovEpicRings",
       "version": "1.0.0",
-      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r7/Fajar-PovEpicRings-1.0.0.zip",
+      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r8/Fajar-PovEpicRings-1.0.0.zip",
       "sha256": "537a316dec0321ae91a8a3c817ff06d0136c9e0cb84ff261cf8c3862addc138d"
     },
     {
       "name": "PovLevelStars",
       "version": "1.0.0",
-      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r7/Fajar-PovLevelStars-1.0.0.zip",
+      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r8/Fajar-PovLevelStars-1.0.0.zip",
       "sha256": "bfac7f2fa14efcab70e5d2ac5f3077f1110181b440cbce714ae4cdad3fb77b82"
     }
   ],
