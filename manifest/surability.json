@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "name": "Surability",
-  "revision": 8,
-  "updatedAt": "2026-12-27T13:26:28+07:00",
-  "notes": "r8: 1 ditambah, 8 versi berubah",
+  "revision": 9,
+  "updatedAt": "2026-12-27T13:41:02+07:00",
+  "notes": "r9: 1 config berubah",
   "game": {
     "steamAppId": 892970,
     "valheimVersion": "1.0.32"
@@ -118,13 +118,13 @@
     {
       "name": "PovEpicRings",
       "version": "1.0.0",
-      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r8/Fajar-PovEpicRings-1.0.0.zip",
+      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r9/Fajar-PovEpicRings-1.0.0.zip",
       "sha256": "537a316dec0321ae91a8a3c817ff06d0136c9e0cb84ff261cf8c3862addc138d"
     },
     {
       "name": "PovLevelStars",
       "version": "1.0.0",
-      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r8/Fajar-PovLevelStars-1.0.0.zip",
+      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r9/Fajar-PovLevelStars-1.0.0.zip",
       "sha256": "bfac7f2fa14efcab70e5d2ac5f3077f1110181b440cbce714ae4cdad3fb77b82"
     }
   ],
@@ -133,7 +133,7 @@
       "file": "treextr.pathofvalheiman.cfg",
       "mode": "force",
       "url": "https://raw.githubusercontent.com/mfsuada/surability-launcher/main/manifest/config/treextr.pathofvalheiman.cfg",
-      "sha256": "d921328381f40b21ea45ef3658f146d59cdc443829ecd0b748b8c8581d49e091",
+      "sha256": "76ca1a554c9c3db3e496b8304a3cdbcb3afc81b9ade8c232326648d5b3d9834c",
       "isForce": true
     }
   ],
