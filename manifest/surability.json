@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "name": "Surability",
-  "revision": 9,
-  "updatedAt": "2026-12-27T13:41:02+07:00",
-  "notes": "r9: 1 config berubah",
+  "revision": 10,
+  "updatedAt": "2026-12-28T12:45:00+07:00",
+  "notes": "r10: Warfare 2.0.2 + TherzieLibrary 1.0.3 (sama dengan server)",
   "game": {
     "steamAppId": 892970,
     "valheimVersion": "1.0.32"
@@ -75,12 +75,12 @@
     },
     {
       "package": "Therzie-TherzieLibrary",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "required": true
     },
     {
       "package": "Therzie-Warfare",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "required": true
     },
     {
