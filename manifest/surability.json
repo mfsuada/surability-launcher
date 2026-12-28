@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "name": "Surability",
-  "revision": 10,
-  "updatedAt": "2026-12-28T12:45:00+07:00",
-  "notes": "r10: Warfare 2.0.2 + TherzieLibrary 1.0.3 (sama dengan server)",
+  "revision": 11,
+  "updatedAt": "2026-12-28T16:43:04+07:00",
+  "notes": "r11: 1 versi berubah, 1 config berubah",
   "game": {
     "steamAppId": 892970,
     "valheimVersion": "1.0.32"
@@ -30,7 +30,7 @@
     },
     {
       "package": "SatanicPanic-SeneaL_PoV_Bridge",
-      "version": "6.15.1",
+      "version": "6.15.3",
       "required": true
     },
     {
@@ -118,13 +118,13 @@
     {
       "name": "PovEpicRings",
       "version": "1.0.0",
-      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r9/Fajar-PovEpicRings-1.0.0.zip",
+      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r11/Fajar-PovEpicRings-1.0.0.zip",
       "sha256": "537a316dec0321ae91a8a3c817ff06d0136c9e0cb84ff261cf8c3862addc138d"
     },
     {
       "name": "PovLevelStars",
       "version": "1.0.0",
-      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r9/Fajar-PovLevelStars-1.0.0.zip",
+      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r11/Fajar-PovLevelStars-1.0.0.zip",
       "sha256": "bfac7f2fa14efcab70e5d2ac5f3077f1110181b440cbce714ae4cdad3fb77b82"
     }
   ],
@@ -133,7 +133,7 @@
       "file": "treextr.pathofvalheiman.cfg",
       "mode": "force",
       "url": "https://raw.githubusercontent.com/mfsuada/surability-launcher/main/manifest/config/treextr.pathofvalheiman.cfg",
-      "sha256": "76ca1a554c9c3db3e496b8304a3cdbcb3afc81b9ade8c232326648d5b3d9834c",
+      "sha256": "1305ee0b6dbab699f7eeb644396ea948b6a564fcb058e3c7251180c69cf0b174",
       "isForce": true
     }
   ],
