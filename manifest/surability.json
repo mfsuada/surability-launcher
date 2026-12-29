@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "name": "Surability",
-  "revision": 11,
-  "updatedAt": "2026-12-28T16:43:04+07:00",
-  "notes": "r11: 1 versi berubah, 1 config berubah",
+  "revision": 12,
+  "updatedAt": "2026-12-29T13:20:43+07:00",
+  "notes": "r12: 1 ditambah",
   "game": {
     "steamAppId": 892970,
     "valheimVersion": "1.0.32"
@@ -116,15 +116,21 @@
   ],
   "plugins": [
     {
+      "name": "AntiLaunch",
+      "version": "1.0.0",
+      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r12/Fajar-AntiLaunch-1.0.0.zip",
+      "sha256": "1556b64d850e78e5b9dacb62d953bd37d31a579f70cf3bbccf45034763d08c7e"
+    },
+    {
       "name": "PovEpicRings",
       "version": "1.0.0",
-      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r11/Fajar-PovEpicRings-1.0.0.zip",
+      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r12/Fajar-PovEpicRings-1.0.0.zip",
       "sha256": "537a316dec0321ae91a8a3c817ff06d0136c9e0cb84ff261cf8c3862addc138d"
     },
     {
       "name": "PovLevelStars",
       "version": "1.0.0",
-      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r11/Fajar-PovLevelStars-1.0.0.zip",
+      "url": "https://github.com/mfsuada/surability-launcher/releases/download/manifest-r12/Fajar-PovLevelStars-1.0.0.zip",
       "sha256": "bfac7f2fa14efcab70e5d2ac5f3077f1110181b440cbce714ae4cdad3fb77b82"
     }
   ],
